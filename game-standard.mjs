@@ -22,8 +22,19 @@ export const gameStandard = Object.freeze({
   controls:{action:'// @controls action',move:'WASD/arrows or lower left touch stick',attack:'J/Space or lower right touch attack',skill:'K or touch skill above attack',
     inputs:['input.stick','input.attackPressed','input.skillPressed'],other:'Use the genre’s native touch, pointer and keyboard inputs.',
     camera:'Automatic zoom, shake and camera effects off until enabled in settings.'},
+  audio:{
+    rule:'Every game requires original background music and action-synchronized SFX. Plan the music, motion, impacts and results together. Verify first input, mute, pause, hidden tab, replay and overlapping cues.',
+    compose:'Compose your own loop in setup. Add one single-line comment after initial declarations: // MUSIC bpm root scale chords melody kick lead motor hit chips. Replace fields with space-separated values. Integers bpm 72-168, root MIDI 34-45, scale minor or major, chords exactly 8 scale degrees (digits 1-7, one per bar). Melody is 8 bars separated by / with 8 eighth notes per bar: digits 1-9 for scale degrees, dot rest, hyphen sustain. Write a memorable motif and vary the last two bars. Kick is 16 steps using x and dot. Lead is soft, bright or pulse. SFX integers motor 70-130 percent pitch, hit 100-300 Hz, chips 3-9 debris sounds. Use sound.hit for timed events. The Studio host plays these data and handles audio devices.'
+  },
   interface:{
     grid:{unit:'CSS px',base:8,fine:4,columns:4,wideColumns:12,wideMin:768,minTouch:48,gap:8},
+    typography:{
+      koreanTitle:'NinebixJua,NinebixRound,system-ui,sans-serif',ui:'NinebixRound,NinebixJua,system-ui,sans-serif',
+      weight:800,title:34,button:18,body:16,
+      rule:'Use bundled fonts for editable text. Give the title a distinctive silhouette and one scene accent. Keep labels and changing HUD numbers crisp on a contrasting surface. Measure and wrap long names and translations within their bounds.'
+    },
+    entry:'Show a recognizable scene, title, one-line goal and a prominent Start button. Put secondary menus below it with short labels, real destinations and Back. Keep a clear playfield between top status and lower controls. Preserve requested starts and gestures.',
+    progression:'By default design an optional upgrade and a small shop funded by gameplay. Give starting balance, earn rate, price, before/after benefit and cap. Use cosmetics for pure skill games. Respect opt-outs. Show balance, owned, maximum and insufficient states. Spend once per deliberate choice. Keep the first goal, ending and retry reachable without spending or ads.',
     joystick:{
       anchor:'bottom-left',landscape:{widthPercent:34,heightPercent:43},portrait:{widthPercent:50,heightPercent:32},
       behavior:'In touch action mode, the first contact anywhere in the movement zone is the neutral center. Drag relative to that origin with a dead zone and bounded output. Track one movement pointer independently of attack and skill. Clear on release, cancel, lost capture, pause, blur, resize or mode change. Keep menus and other gestures outside this input layer.'
@@ -52,7 +63,7 @@ export const gameStandard = Object.freeze({
       concept:'Check both compositions with editable UI overlays. Reserve clear space for labels, lists, controls and dialogs outside the focal action.',
       assets:'Keep every control glyph and state independent of scene art and text. Inspect silhouettes at final size and record separate combat cues when applicable.',
       game:'Rebuild shared draw and hit rectangles on resize. Keep selection and progress. In Studio use W/input.cssWidth and H/input.cssHeight to scale CSS to logical coordinates on input.resized. If missing or zero, assume 291x518 portrait or 518x291 landscape and verify on device. Honor input.reducedMotion. Leave missing reward placements to the host. Never duplicate buttons, autoplay ads or cover input. Report inCombat through active threats and recovery. Call finish(score, won) once per result.',
-      qa:'Test a narrow desktop window, a landscape phone and hybrid mode changes. Rotate with an open menu, try long labels, keyboard and touch. Verify no clipping or overlap. Compare rapid hits and damage with audio on and muted. Verify client-only gameplay by default, including AI and shared-device play. Launch and retry must not open rooms, matchmaking, chat or sockets. Test requested online play separately on a supported host after player opt-in. Report untested paths.'
+      qa:'Test a narrow desktop window, a landscape phone and hybrid mode changes. Rotate with an open menu, try long labels, keyboard and touch. Verify no clipping or overlap. Trace Start, Back, first affordable upgrade, insufficient balance, held input, cap and replay. Decline a host reward and verify free play continues. Compare rapid hits and damage with audio on and muted. Verify client-only gameplay by default, including AI and shared-device play. Launch and retry must not open rooms, matchmaking, chat or sockets. Test requested online play separately on a supported host after player opt-in. Report untested paths.'
     }
   },
   online:{
@@ -88,6 +99,9 @@ export function interfaceGuide(stage){
   if(typeof stage!=='string'||!Object.hasOwn(checks,stage))return ''
   const rules=[checks[stage]]
   if(stage!=='assets'){
+    const {typography:t,entry,progression}=gameStandard.interface
+    rules.push(`Use ${t.ui} at weight ${t.weight}, ${t.koreanTitle} for Korean titles. Default CSS px: title ${t.title}, main button ${t.button}, body and HUD ${t.body}. ${t.rule}`,entry)
+    if(stage!=='concept')rules.push(progression)
     rules.push(`Use a grid in ${g.unit} with ${g.base} base, ${g.fine} fine, ${g.columns} columns below ${g.wideMin} usable width and ${g.wideColumns} from there. Align every menu, button and popup. Minimum touch ${g.minTouch}x${g.minTouch}, gap ${g.gap}.`,
       platform.rule,platform.keyboard,platform.touch,gameStandard.interface.safeArea,
       `Floating stick zone at ${joystick.anchor} of the usable playfield: landscape ${joystick.landscape.widthPercent}% x ${joystick.landscape.heightPercent}%, portrait ${joystick.portrait.widthPercent}% x ${joystick.portrait.heightPercent}%. ${joystick.behavior} In Studio the host supplies this layer for action games.`,
@@ -95,6 +109,8 @@ export function interfaceGuide(stage){
   }
   rules.push(`Size icons at ${icon.size} ${g.unit}. ${icon.rule}`)
   rules.push(monsters.rule)
+  if(stage!=='concept')rules.push(gameStandard.audio.rule)
+  if(stage==='game')rules.push(gameStandard.audio.compose)
   if(stage==='game'||stage==='qa')rules.push(monsters.audio,'Allowed monster cues: '+monsters.events.join(', ')+'.',monsters.qa)
   if(stage!=='concept'){
     if(stage!=='assets')rules.push(`Use ${motion.minMs}-${motion.maxMs} ms transitions. ${motion.rule}`)
@@ -124,7 +140,7 @@ export function requestedMode(text){
 }
 // This is a portable structural lint, not a proof of safe or playable code.
 // Ignore ordinary comments and literals. Never load or execute a submission.
-function evidence(code){
+export function evidence(code){
   return code.replace(/\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\x60(?:\\[\s\S]|[^\x60\\])*\x60/g,' ')
 }
 
@@ -155,7 +171,8 @@ export function standardChecks(code,{mode,action=false,lighting=false}={}){
   check('viewport',(/\bW\b/.test(src)&&/\bH\b/.test(src))||
     (/\.\s*width\b/.test(src)&&/\.\s*height\b/.test(src)))
   const scene=/\bTHREE\b/.test(src)&&/\bWebGLRenderer\b/.test(src)&&/\bScene\b/.test(src)&&
-    /\b(?:Perspective|Orthographic)Camera\b/.test(src)&&/\b(?:InstancedMesh|SkinnedMesh|Mesh|Points|models|terrain)\b/.test(src)&&
+    /\b(?:Perspective|Orthographic)Camera\b/.test(src)&&
+    /\b(?:InstancedMesh|SkinnedMesh|Mesh|Points|models|terrain|voxelRig(?=\s*\())\b/.test(src)&&
     /\.\s*render\s*\(/.test(src)
   // Terrain supplies its own Three.js renderer, scene, geometry and camera.
   const terrain=/\bterrain\s*\.\s*(?:draw|render)\s*\(/.test(src)

@@ -1,6 +1,6 @@
 # Jatpop Studio · Agent setup
 
-For a local agent with Node.js 24.2 or later. Work only in a new folder approved by the user. This setup needs no account token, model API key or game data. Never request secrets in chat. Never send a project, private instructions or chat history during setup.
+For a local agent with Node.js 24.2 or later. Work only in a new folder approved by the user. Downloading and verifying the kit needs no credentials. Never request secrets in chat. Never send a project, private instructions or chat history during setup.
 
 ## 1. Get the public files
 
@@ -8,7 +8,7 @@ Use the 40 lowercase hexadecimal characters after the @ in the supplied CDN link
 
 Verify the SHA-256 of jatpop.mjs before running it. Stop on a mismatch.
 
-`3dac72993ba325c824fd07f20bea21ff7117606af93951524807e16ad45f6c22`
+`067b0100f14d7a6e00efa7c399246eca28f508ebdbe8c7ee9b3beefe4530c70b`
 
 Review the file and run `node jatpop.mjs fetch COMMIT`, replacing COMMIT with that exact value. This verifies all six file hashes before writing them into a new directory. It does not install a skill or run downloaded code. If a matching Git checkout or local npm package is already available, use its root instead.
 
@@ -18,11 +18,15 @@ From the verified directory run `node bridge.mjs standard` to check the local co
 
 - Codex — preview the destination with `node install.mjs codex`.
 - Claude Code — preview with `node install.mjs claude`.
-- OpenAI or Anthropic API integration — use the local bridge. Do not install a Codex or Claude Code skill. This connector does not call a model.
+- Antigravity or another local agent — read ninebix-flight/SKILL.md in the verified kit and run node bridge.mjs from the kit directory. No installation is needed. This connector does not call a model.
 - GPT Actions — skip the local steps. Import `https://game.9bix.com/studio/kit/openapi.json` if available and configure Bearer authentication in the secure settings only.
 
-For the first two options, show the exact destination and ask for approval before writing a persistent skill. If it already exists, leave it intact. With approval append `--install` to the preview command. Verify `node scripts/bridge.mjs standard` from the returned skill folder. Report the result in the user's language.
+For the first two options, show the destination before writing a persistent skill. With approval append `--install` to the preview command. If an existing skill is present, preserve it. Use this verified kit directly for the current session, including its ninebix-flight/SKILL.md and bridge.mjs. Do not fall back to an older queue-only connector. Verify `node bridge.mjs --help` in the kit or `node scripts/bridge.mjs --help` from the new skill folder. Check for `start run.json` and report readiness in the user's language.
 
-## 3. Stop after setup
+## 3. Connect once and keep the game request in this agent
 
-No connection or publication is implicit. For a later authorized job the user can configure NINEBIX_TOKEN in the local environment. Do not print its value. Do not query jobs, start game creation, upload files, launch Blender or change billing as part of setup. See [the public reference](./README.md) for separate workflows.
+Use NINEBIX_TOKEN only from the agent's secure environment. If missing, point the owner to Studio's AI connection and the agent's secret settings. Never print the token, put it in the prompt or use a placeholder credential. Installation alone does not authorize creation, uploads, publication or billing.
+
+When the creator asks to build a Jatpop game, use that single description here. Read [the skill](./ninebix-flight/SKILL.md) and run `node bridge.mjs start run.json` from the verified kit. Supply only title, lang, mode and actionHud for a new project. Keep conversation text and local instructions private. Share the signed-in project link `https://game.9bix.com/studio/#project/PROJECT_ID` using the returned project ID. Do not ask the creator to retype their idea or assign each stage in Studio.
+
+Send progress before completing each stage. Follow next.id and next.stage immediately through plan, concept, assets and game. Stop at next=null for the owner's private Studio playtest. No separate preview server, exported preview, external embed or public link. On an interrupted request, inspect `node bridge.mjs jobs PROJECT_ID` and resume that project. See [the public reference](./README.md).

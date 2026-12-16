@@ -5,11 +5,11 @@ import {mkdir,writeFile} from 'node:fs/promises'
 import {resolve} from 'node:path'
 
 const files={
-  "README.md": "c9beea07f6783d6048c5eefdbfad205df2da9ade7390b7cce6aca5030f3f73fa",
-  "bridge.mjs": "bd2a0c147d161cbdb4c89353cda5b094d283ce11031e29c7ad4d2bf22db02014",
-  "game-standard.mjs": "cb89ca5b2ee1407983b8158ba76d3bc8636e7060db3d7f0e9442ecf1e37521c6",
+  "README.md": "5ebb8e9b6cd8c9444b61c09be2bf5a35e563d843b8a2c29efe399d2853f0d6ff",
+  "bridge.mjs": "31ead7a3f73c2b425615028dfa7f136d334cea254c5e600a5dfd49505299eec5",
+  "game-standard.mjs": "70c3cb03fee262781697673e722e05c51e1847fa5e7a7a012e5240aab58960a0",
   "install.mjs": "4e7cc8db92f35c05d4202eb3c7149eba414532ceb39da7ce3ce33a22520361ec",
-  "ninebix-flight/SKILL.md": "f312e680da166015b5c4a4e16365b2a652d155c38df4fabce875b3dbf4932e91",
+  "ninebix-flight/SKILL.md": "11b6d00ab4bb3ebfe7f1f17fb8fee15d83e13ed31783dd5bf0618063f14b7164",
   "export-mesh.py": "58d13abe7310046d44d049012ae6f340871824249f2212d70883f01893e5f2ed"
 }
 
@@ -42,7 +42,7 @@ async function getFiles([commit,...extra]){
 async function main([command,...args]){
   if(command==='fetch')return getFiles(args)
   if(!command||command==='--help'){
-    console.log('jatpop-creator fetch <commit> | install <codex|claude> [--install] | standard | blender | pack <game.js> <project.json> | skills | jobs')
+    console.log('jatpop-creator fetch <commit> | install <codex|claude> [--install] | standard | start run.json | jobs [PROJECT_ID] | progress JOB_ID preview.json | complete JOB_ID artifact.json | blender | pack <game.js> <project.json> | skills')
     return
   }
   if(command==='install'){

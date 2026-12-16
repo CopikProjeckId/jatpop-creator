@@ -8,7 +8,7 @@ import {promisify} from 'node:util'
 import {compileFunction} from 'node:vm'
 import {gameStandard,standardChecks} from './game-standard.mjs'
 
-const usage=['standard','jobs','skills','check submission.json','progress JOB_ID progress.json [--image ID file.png]...','complete JOB_ID artifact.json [--image ID file.png]... [--svg-fallback unavailable|generation-failed]','image JOB_ID image.png [concept|assets]','draft legacy.json','pack game.js output.json [visuals.json [--svg-fallback unavailable|generation-failed]]','blender']
+const usage=['standard','start run.json','jobs [PROJECT_ID]','skills','check submission.json','progress JOB_ID progress.json [--image ID file.png]...','complete JOB_ID artifact.json [--image ID file.png]... [--svg-fallback unavailable|generation-failed]','image JOB_ID image.png [concept|assets]','draft legacy.json','pack game.js output.json [visuals.json [--svg-fallback unavailable|generation-failed]]','blender']
 const stages=['plan','concept','assets','game']
 const requireValid=(v,msg='Invalid input')=>{if(!v)throw Error(msg)}
 const isObject=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)
@@ -24,6 +24,27 @@ function site(raw='https://game.9bix.com'){
   requireValid(/^https:\/\/game\.9bix\.com\/?$|^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):[1-9]\d{0,4}\/?$/.test(raw),'Unapproved service origin')
   return new URL(raw).origin
 }
+const projectId=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{12,128}$/.test(v)
+const jobId=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{16}$/.test(v)
+function runMetadata(v){
+  requireValid(isObject(v))
+  const editing=Object.hasOwn(v,'project')
+  const stage=Object.hasOwn(v,'stage')
+  requireValid(exact(v,['title','lang','mode','actionHud',...(editing?['project']:[]),...(stage?['stage']:[])]),
+    'Start accepts only title, lang, mode, actionHud and optional project and stage')
+  requireValid(typeof v.title==='string'&&v.title.trim()&&[...v.title].length<=80&&
+    !/[\p{Cc}\p{Cs}\p{Cf}<>]|(?:https?|file|javascript):|\S+@\S+/iu.test(v.title.normalize('NFKC')),'Expected a short game title')
+  requireValid(['ko','en','ja','zh','es','ru'].includes(v.lang)&&['2d','3d'].includes(v.mode)&&typeof v.actionHud==='boolean')
+  requireValid((!editing||projectId(v.project))&&(!stage||editing&&stages.includes(v.stage)),'Expected a project ID for revisions')
+  return v
+}
+function assignment(value){
+  requireValid(jobId(value?.id)&&stages.includes(value.stage),'Invalid Studio assignment')
+  return {id:value.id,stage:value.stage}
+}
+// Only fixed protocol codes can appear in errors. Never echo server bodies.
+const recoverable=new Set(['progress_required','svg_fallback_required','invalid_svg_fallback','job_completed',
+  'job_limit','not_found','invalid_token','invalid_project','invalid_run','invalid_stage','project_changed','game_action_inputs'])
 async function localFile(path,limit){
   requireValid(typeof path==='string'&&!/^[/\\]{2}/.test(path)&&!/[?*[\]{}\p{Cc}]/u.test(path)&&
     !path.replace(/^[a-z]:[/\\](?![/\\])/i,'').includes(':'),'Expected one local file, without URLs or wildcards')
@@ -264,9 +285,10 @@ export async function bridge(args,{env=process.env,fetcher=fetch,output=v=>conso
   if(cmd==='blender'&&args.length===1)return output(await blender())
   const image=cmd==='image'
   const submit=cmd==='complete'||cmd==='progress'
-  const job=typeof a==='string'&&/^[A-Za-z0-9_-]{16}$/.test(a)&&
+  const job=jobId(a)&&
     (submit&&args.length>=3||image&&(args.length===3||args.length===4&&['concept','assets'].includes(args[3])))
-  requireValid(job||['jobs','skills'].includes(cmd)&&args.length===1||['draft','check'].includes(cmd)&&args.length===2,'Unsupported command. See --help')
+  requireValid(job||['jobs','skills'].includes(cmd)&&args.length===1||cmd==='jobs'&&args.length===2&&projectId(a)||
+    ['start','draft','check'].includes(cmd)&&args.length===2,'Unsupported command. See --help')
   const {files,fallback}=submit?submissionOptions(cmd,args):{}
   const origin=site(env.NINEBIX_URL),token=env.NINEBIX_TOKEN
   requireValid(/^9bx_[a-zA-Z0-9_-]{43}$/.test(token),'Expected NINEBIX_TOKEN')
@@ -276,7 +298,10 @@ export async function bridge(args,{env=process.env,fetcher=fetch,output=v=>conso
       method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':binary?'image/png':'application/json'}:{}),
         ...(stage?{'X-Jatpop-Stage':stage}:{})},
       ...(body?{body:binary?body:JSON.stringify(clean(body,env))}:{})})
-    requireValid(response.ok,'Jatpop HTTP '+response.status)
+    if(!response.ok){
+      const error=(await response.json().catch(()=>null))?.error
+      throw Error('Jatpop HTTP '+response.status+(recoverable.has(error)?' '+error:''))
+    }
     return response
   }
   async function upload(bytes,stage){
@@ -286,6 +311,13 @@ export async function bridge(args,{env=process.env,fetcher=fetch,output=v=>conso
     return {png,width,height}
   }
   if(image)return output(await upload(await pngBytes(b),args[3]))
+  if(cmd==='start'){
+    const input=runMetadata(await json(a))
+    const response=await request('runs',input)
+    const data=clean(await response.json(),env)
+    requireValid(projectId(data?.project)&&(!input.project||data.project===input.project),'Invalid Studio project')
+    return output({project:data.project,...assignment(data)})
+  }
   let body
   if(submit||cmd==='draft'||cmd==='check'){
     const v=await json(job?b:a)
@@ -315,13 +347,26 @@ export async function bridge(args,{env=process.env,fetcher=fetch,output=v=>conso
     const images=body.visuals.filter(v=>files.has(v.id)).map(({id,png,width,height})=>({id,png,width,height}))
     return output({ok:true,id:a,seq:ack.seq,...(images.length?{images}:{})})
   }
-  if(job)return output({ok:true,id:a,...(fallback?{svgFallback:fallback}:{})})
+  if(job){
+    const ack=clean(await response.json(),env)
+    requireValid(ack?.ok===true,'Invalid completion acknowledgement')
+    const done={ok:true,id:a,...(fallback?{svgFallback:fallback}:{})}
+    if(Object.hasOwn(ack,'next')||Object.hasOwn(ack,'project')){
+      const index=stages.indexOf(body.artifact?.stage)
+      requireValid(projectId(ack.project)&&index>=0,'Invalid Studio project')
+      const next=ack.next===null?null:assignment(ack.next)
+      requireValid(next?next.stage===stages[index+1]&&next.id!==a:index===stages.length-1,'Invalid next stage')
+      return output({...done,project:ack.project,next})
+    }
+    return output(done)
+  }
   const data=clean(await response.json(),env)
   if(cmd==='draft')return output({project:data.project})
   if(cmd==='jobs'){
     requireValid(Array.isArray(data.jobs))
-    return output({jobs:data.jobs.map(({id,prompt,lang,stage,conversational,supportsProgress,assets,mode,actionHud,standard})=>
-      ({id,prompt,lang,stage,conversational,supportsProgress,
+    return output({jobs:data.jobs.filter(row=>!a||row.project===a)
+      .map(({id,project,prompt,lang,stage,conversational,supportsProgress,requireProgress,assets,mode,actionHud,standard})=>
+      ({id,...(projectId(project)?{project}:{}),prompt,lang,stage,conversational,supportsProgress,...(requireProgress?{requireProgress:true}:{}),
         ...(['3d','2d'].includes(mode)?{mode,actionHud:actionHud===true}:{}),
         ...(standard?.version===gameStandard.version?{standard:gameStandard}:{}),
         ...(Array.isArray(assets)?{assets:assets.map(({id,width,height,kind})=>({id,width,height,kind}))}:{})}))})
