@@ -1,0 +1,28 @@
+{
+  "name": "jatpop-creator",
+  "version": "1.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "description": "Jatpop Studio public creator connector and optional agent skill",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CopikProjeckId/jatpop-creator.git"
+  },
+  "engines": {
+    "node": ">=24.2.0"
+  },
+  "bin": {
+    "jatpop-creator": "./jatpop.mjs"
+  },
+  "files": [
+    "README.md",
+    "bridge.mjs",
+    "game-standard.mjs",
+    "install.mjs",
+    "ninebix-flight/SKILL.md",
+    "export-mesh.py",
+    "jatpop.mjs",
+    "SETUP.md"
+  ]
+}

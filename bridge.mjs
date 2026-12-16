@@ -1,0 +1,336 @@
+// Jatpop local connector. No model clients, plugin loaders or code execution.
+import {open,writeFile,lstat,readdir,realpath} from 'node:fs/promises'
+import {basename,dirname,extname,join,resolve} from 'node:path'
+import {randomBytes} from 'node:crypto'
+import {crc32,inflateSync} from 'node:zlib'
+import {execFile} from 'node:child_process'
+import {promisify} from 'node:util'
+import {compileFunction} from 'node:vm'
+import {gameStandard,standardChecks} from './game-standard.mjs'
+
+const usage=['standard','jobs','skills','check submission.json','progress JOB_ID progress.json [--image ID file.png]...','complete JOB_ID artifact.json [--image ID file.png]... [--svg-fallback unavailable|generation-failed]','image JOB_ID image.png [concept|assets]','draft legacy.json','pack game.js output.json [visuals.json [--svg-fallback unavailable|generation-failed]]','blender']
+const stages=['plan','concept','assets','game']
+const requireValid=(v,msg='Invalid input')=>{if(!v)throw Error(msg)}
+const isObject=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)
+const exact=(v,keys)=>isObject(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k))
+const credential=/\bsk-[\w-]{16,}|(?:9bx_|hf_)[\w-]{16,}|Bearer\s+\S{12,}|-----BEGIN [A-Z ]*PRIVATE KEY-----/i
+const clean=(v,env)=>{
+  const text=JSON.stringify(v).normalize('NFKC')
+  requireValid(!credential.test(text)&&![env.NINEBIX_TOKEN,env.HF_TOKEN,env.OPENAI_API_KEY,env.ANTHROPIC_API_KEY]
+    .some(key=>key&&text.includes(key)),'Credential detected')
+  return v
+}
+function site(raw='https://game.9bix.com'){
+  requireValid(/^https:\/\/game\.9bix\.com\/?$|^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):[1-9]\d{0,4}\/?$/.test(raw),'Unapproved service origin')
+  return new URL(raw).origin
+}
+async function localFile(path,limit){
+  requireValid(typeof path==='string'&&!/^[/\\]{2}/.test(path)&&!/[?*[\]{}\p{Cc}]/u.test(path)&&
+    !path.replace(/^[a-z]:[/\\](?![/\\])/i,'').includes(':'),'Expected one local file, without URLs or wildcards')
+  const full=resolve(path)
+  requireValid(!/^[/\\]{2}/.test(full),'Expected a local file')
+  const ancestors=[]
+  for(let dir=dirname(full);dir!==dirname(dir);dir=dirname(dir))ancestors.push(dir)
+  for(const dir of ancestors.reverse())requireValid(!(await lstat(dir)).isSymbolicLink(),'Linked directories are not allowed')
+  const info=await lstat(full)
+  requireValid(info.isFile()&&info.size<=limit,'Expected a regular file within the size limit')
+  const file=await open(full,'r')
+  try{
+    const current=await file.stat()
+    requireValid(current.dev===info.dev&&current.ino===info.ino&&current.size<=limit,'Local file changed')
+    const bytes=await file.readFile()
+    requireValid(bytes.length===current.size,'Local file changed')
+    return bytes
+  }finally{await file.close()}
+}
+async function source(path){
+  return (await localFile(path,600*1024)).toString('utf8').replace(/^\uFEFF/,'')
+}
+async function json(path){
+  requireValid(extname(path).toLowerCase()==='.json','Expected JSON')
+  const raw=await source(path)
+  try{return JSON.parse(raw)}catch{throw Error('Invalid JSON')}
+}
+const validSize=(width,height)=>[width,height].every(n=>Number.isInteger(n)&&n>0&&n<=1920)&&width*height<=1920*1080
+// Only send image data. Local PNGs may also carry prompts, author names,
+// location or tool metadata. Even a rejected file must not send those chunks.
+async function pngBytes(path){
+  requireValid(extname(path).toLowerCase()==='.png','Expected a local PNG')
+  const file=await localFile(path,4*1024*1024),header=file.subarray(0,8)
+  requireValid(file.length>=57&&header.equals(Buffer.from('89504e470d0a1a0a','hex')),'Invalid PNG')
+  const width=file.readUInt32BE(16),height=file.readUInt32BE(20),color=file[25]
+  requireValid(validSize(width,height)&&file[24]===8&&[2,6].includes(color)&&!file[26]&&!file[27]&&!file[28],
+    'Expected non-interlaced 8-bit RGB(A), up to 1920 per side and 2073600 pixels')
+  const kept=[header],compressed=[]
+  let count=0,ended=false,key=false,afterData=false
+  for(let i=8;i<file.length;){
+    requireValid(++count<=4096&&i+12<=file.length,'Invalid PNG')
+    const size=file.readUInt32BE(i),end=i+8+size,type=file.toString('latin1',i+4,i+8)
+    requireValid(end+4<=file.length&&crc32(file.subarray(i+4,end))===file.readUInt32BE(end),'Invalid PNG checksum')
+    if(i===8)requireValid(type==='IHDR'&&size===13)
+    else if(type==='tRNS'){
+      requireValid(!key&&!compressed.length&&color===2&&size===6&&!file[i+8]&&!file[i+10]&&!file[i+12])
+      key=true
+    }else if(type==='IDAT'){
+      requireValid(!afterData)
+      compressed.push(file.subarray(i+8,end))
+    }else if(type==='IEND'){
+      requireValid(compressed.length&&size===0&&end+4===file.length)
+      ended=true
+    }else{
+      requireValid(type==='PLTE'||/^[a-z][A-Za-z][A-Z][A-Za-z]$/.test(type)&&!['acTL','fcTL','fdAT'].includes(type),'Unsupported PNG chunk')
+      if(compressed.length)afterData=true
+      i=end+4
+      continue
+    }
+    kept.push(file.subarray(i,end+4))
+    i=end+4
+  }
+  requireValid(ended,'Incomplete PNG')
+  const stride=1+width*(color===2?3:4),expected=stride*height,data=Buffer.concat(compressed)
+  const {buffer,engine}=inflateSync(data,{info:true,maxOutputLength:expected})
+  requireValid(buffer.length===expected&&engine.bytesWritten===data.length,'Invalid PNG stream')
+  for(let i=0;i<expected;i+=stride)requireValid(buffer[i]<=4,'Invalid PNG filter')
+  return Buffer.concat(kept)
+}
+const visualId=id=>typeof id==='string'&&/^[a-z][a-z0-9_-]{0,31}$/.test(id)
+function visuals(rows,files){
+  requireValid(Array.isArray(rows)&&rows.length>0&&rows.length<=16,'Expected 1 to 16 visual references')
+  const ids=new Set()
+  for(const v of rows){
+    requireValid(isObject(v)&&visualId(v.id)&&!ids.has(v.id)&&typeof v.name==='string'&&v.name.trim())
+    ids.add(v.id)
+    if(files?.has(v.id)){
+      requireValid(exact(v,['id','name']),'Attached visuals must contain only id and name')
+      continue
+    }
+    const base=['id','name','width','height']
+    if(v.terrain){
+      requireValid(exact(v,[...base,'terrain'])&&exact(v.terrain,['version','seed','biome'])&&v.terrain.version===1&&
+        v.width===128&&v.height===128&&Number.isInteger(v.terrain.seed)&&v.terrain.seed>=0&&v.terrain.seed<=4294967295&&
+        ['meadow','cliff','depot','bridge','night','forest','desert','snow','island','volcano','city'].includes(v.terrain.biome))
+    }else if(v.png){
+      requireValid(exact(v,[...base,'png',...(v.model?['model']:[])])&&typeof v.png==='string'&&/^[a-f0-9]{64}$/.test(v.png)&&
+        (!v.model||typeof v.model==='string'&&/^[a-f0-9]{64}$/.test(v.model))&&validSize(v.width,v.height))
+    }else requireValid(exact(v,['id','name','svg'])&&typeof v.svg==='string')
+  }
+  return rows
+}
+function artifact(v,files){
+  requireValid(isObject(v)&&stages.includes(v.stage))
+  const fields={plan:['title','pitch','mechanics','leveling','screens','flow','ads',...(Object.hasOwn(v,'idea')?['idea','visualFlow','artDirection','assetPlan','qa']:[])],
+    concept:['direction','palette','visuals'],assets:['visuals'],game:['title','description','code']}
+  requireValid(exact(v,['stage','reply',...fields[v.stage]]),'Unexpected artifact fields')
+  requireValid(Object.entries(v).every(([k,val])=>k==='visuals'||k==='palette'||typeof val==='string'))
+  if(Object.hasOwn(v,'palette'))requireValid(Array.isArray(v.palette)&&v.palette.every(color=>typeof color==='string'&&/^#[a-f0-9]{6}$/i.test(color)))
+  if(Object.hasOwn(v,'visuals'))visuals(v.visuals,files)
+  return v
+}
+function progress(v,files){
+  const allowed={plan:['title','pitch','mechanics','leveling','screens','flow','ads','idea','visualFlow','artDirection','assetPlan','qa'],
+    concept:['direction'],assets:[],game:['title','description'],chat:[]}
+  requireValid(isObject(v)&&Object.hasOwn(allowed,v.stage)&&isObject(v.fields)&&Array.isArray(v.visuals))
+  const optional=v.stage==='game'?['scene','focusAsset'].filter(k=>Object.hasOwn(v,k)):[]
+  requireValid(exact(v,['stage','fields','visuals','codeChars',...optional]))
+  const limits={reply:2000,title:80,description:500}
+  requireValid(Object.entries(v.fields).every(([k,val])=>(k==='reply'||allowed[v.stage].includes(k))&&
+    typeof val==='string'&&[...val].length<=(limits[k]??3000)&&
+    !/(?:https?:\/\/|file:\/\/|<\/?[a-z][^>]*>|\b(?:javascript|vbscript):)/iu.test(val.normalize('NFKC'))),
+    'Use short user-facing progress text only, without links or markup')
+  requireValid(Number.isInteger(v.codeChars)&&v.codeChars>=0&&v.codeChars<=(v.stage==='game'?64000:0))
+  if(v.visuals.length){
+    requireValid(v.stage==='assets'||v.stage==='concept'&&v.visuals.length<=4&&!v.visuals.some(item=>item?.terrain))
+    visuals(v.visuals,files)
+  }
+  if(optional.includes('focusAsset'))requireValid(visualId(v.focusAsset))
+  if(optional.includes('scene')){
+    requireValid(exact(v.scene,['wide','tall']))
+    for(const layers of Object.values(v.scene)){
+      requireValid(Array.isArray(layers)&&layers.length<=32&&layers.every(layer=>
+        exact(layer,['id','x','y','w','h'])&&visualId(layer.id)&&[layer.x,layer.y,layer.w,layer.h].every(Number.isFinite)&&
+        layer.x>=0&&layer.y>=0&&layer.w>0&&layer.h>0&&layer.x+layer.w<=1.00001&&layer.y+layer.h<=1.00001),
+        'Expected up to 32 normalized asset placements per view')
+    }
+  }
+  return v
+}
+function legacy(v){
+  requireValid(exact(v,['template','title','theme','difficulty','color','phrase','description','seconds','target','level','pilot','seed'])&&
+    ['sky_post','sky_rush','sky_guardian'].includes(v.template)&&Object.values(v).every(val=>typeof val==='string'||Number.isInteger(val)),'Expected a legacy game')
+  return v
+}
+function fallbackFields(rows,reason){
+  const svg=rows?.some(row=>Object.hasOwn(row,'svg'))
+  requireValid(!svg||['unavailable','generation-failed'].includes(reason),
+    'Generate art and use --image ID file.png (or image JOB_ID image.png). SVG needs --svg-fallback unavailable or --svg-fallback generation-failed.')
+  requireValid(reason===undefined||svg,'Use --svg-fallback only for concept or asset SVGs')
+  return svg?{svgFallback:reason}:{}
+}
+function submissionOptions(cmd,args){
+  const files=new Map()
+  let fallback
+  for(let i=3;i<args.length;){
+    const flag=args[i++]
+    if(flag==='--image'){
+      const id=args[i++],path=args[i++]
+      requireValid(visualId(id)&&!files.has(id)&&files.size<16&&typeof path==='string'&&path&&!path.startsWith('--'),
+        'Expected --image ID file.png once per attached visual')
+      files.set(id,path)
+    }else{
+      requireValid(cmd==='complete'&&flag==='--svg-fallback'&&fallback===undefined&&i<args.length,'Unsupported submission option')
+      fallback=args[i++]
+    }
+  }
+  return {files,fallback}
+}
+// File paths come exclusively from explicit agent options. Prepare the entire
+// batch before uploading and use those same verified bytes, never re-open files.
+async function attachments(value,files,env){
+  const {stage,visuals:rows}=value
+  requireValid(['concept','assets'].includes(stage)&&Array.isArray(rows)&&rows.length<=(stage==='concept'?4:16),
+    'Attach images only to concept (up to 4) or assets (up to 16)')
+  const metadata=(text,max,required=true)=>requireValid(typeof text==='string'&&(!required||text.trim())&&
+    [...text].length<=max&&!/[\p{Cc}\p{Cs}\u202a-\u202e\u2066-\u2069]/u.test(text.replace(/[\r\n\t]/g,''))&&
+    !/<\/?[a-z][^>]*>|\b(?:javascript|vbscript|file):/iu.test(text.normalize('NFKC')),'Invalid image metadata')
+  if(value.fields){
+    for(const [key,text] of Object.entries(value.fields))metadata(text,key==='reply'?2000:3000,false)
+  }else{
+    metadata(value.reply,2000)
+    if(stage==='concept'){
+      metadata(value.direction,3000)
+      requireValid(value.palette.length>=3&&value.palette.length<=8,'Expected 3 to 8 palette colors')
+    }
+  }
+  for(const row of rows){
+    metadata(row.name,80)
+    requireValid(!row.model&&(!row.terrain||stage==='assets')&&!/[/\\]|\.png$/i.test(row.name.trim()),'Expected a display name, not a file path')
+    if(Object.hasOwn(row,'svg'))requireValid([...row.svg].length<=32000&&/^<svg\b[\s\S]+<\/svg>$/i.test(row.svg.trim())&&
+      !/<(?:script|image|foreignObject)\b|\bon\w+\s*=|\bhref\s*=/i.test(row.svg),'Invalid fallback artwork')
+  }
+  const pending=[],payload=JSON.stringify(value)
+  for(const [id,path] of files){
+    const row=rows.find(v=>v.id===id)
+    requireValid(row,'Each --image ID must match a visual')
+    requireValid(!payload.includes(basename(path)),'Remove local file names from submitted text')
+    clean([id,path],env)
+    pending.push({row,bytes:await pngBytes(path)})
+  }
+  requireValid(Buffer.byteLength(payload)+pending.length*104<=400*1024,'Artwork exceeds 400 KiB')
+  return pending
+}
+async function pack([input,file,refs,flag,reason],env){
+  requireValid(flag===undefined||flag==='--svg-fallback','Expected --svg-fallback')
+  requireValid(/\.m?js$/i.test(input)&&/\.json$/i.test(file),'Expected a JavaScript input and JSON output')
+  const code=await source(input)
+  requireValid(code.trim()&&[...code].length<=64000,'Game body must be 1–64000 characters')
+  try{compileFunction('"use strict";\n'+code,['canvas','ctx','W','H','images','finish','sound'])}
+  catch{throw Error('Invalid game syntax')}
+  const failed=standardChecks(code).filter(c=>!c.passed).map(c=>c.id)
+  requireValid(!failed.length,'Game checks failed ('+failed.join(', ')+'). Use // @size adaptive-hd then // @three or explicit // @2d. See standard.')
+  requireValid(refs||!/\b(?:images|models)\s*(?:\.|\[)/.test(code),'Supply the visual reference list')
+  const title=Array.from(basename(input,extname(input))).slice(0,80).join('').trim()
+  requireValid(title&&!/[\p{Cc}\p{Cs}]/u.test(title))
+  const rows=refs?visuals(await json(refs)):[{id:'bg_meadow',name:'Meadow',width:128,height:128,terrain:{version:1,seed:1,biome:'meadow'}}]
+  const fallback=fallbackFields(rows,reason)
+  const artifacts={assets:{stage:'assets',reply:'Local resources',visuals:rows},game:{stage:'game',title,reply:'Local game',description:'',code}}
+  requireValid(Buffer.byteLength(JSON.stringify(artifacts))<=400*1024,'Project exceeds 400 KiB')
+  const project=randomBytes(18).toString('base64url')
+  const records=fallback.svgFallback?[{event:'assets',detail:'SVG '+fallback.svgFallback+' '+
+    rows.filter(v=>v.svg).map(v=>v.id).join(','),at:new Date().toISOString()}]:[]
+  const doc=clean({project,title,artifacts,messages:[],records},env)
+  await writeFile(file,JSON.stringify(doc)+'\n',{flag:'wx',mode:0o600})
+  return {packed:true,uploaded:false,title,...fallback}
+}
+async function blender(){
+  let paths=['/usr/bin/blender','/usr/local/bin/blender','/Applications/Blender.app/Contents/MacOS/Blender']
+  if(process.platform==='win32'){
+    const dir='C:\\Program Files\\Blender Foundation'
+    paths=(await readdir(dir).catch(()=>[])).filter(n=>/^Blender \d+\.\d+$/.test(n))
+      .sort((a,b)=>b.localeCompare(a,'en',{numeric:true})).map(n=>join(dir,n,'blender.exe'))
+  }
+  for(const path of paths){
+    if(await realpath(path).catch(()=>null)!==path)continue
+    const {stdout}=await promisify(execFile)(path,['--version'],{timeout:15000,cwd:dirname(path),windowsHide:true,
+      env:process.platform==='win32'?{SystemRoot:process.env.SystemRoot}:{}})
+    return {installed:true,version:stdout.match(/^Blender [\d.]+/)?.[0]||'Unknown'}
+  }
+  return {installed:false,download:'https://www.blender.org/download/'}
+}
+export async function bridge(args,{env=process.env,fetcher=fetch,output=v=>console.log(JSON.stringify(v))}={}){
+  const [cmd,a,b]=args
+  if(!cmd||cmd==='--help')return output({usage})
+  if(cmd==='standard'&&args.length===1)return output(gameStandard)
+  if(cmd==='pack'&&[3,4,6].includes(args.length))return output(await pack(args.slice(1),env))
+  if(cmd==='blender'&&args.length===1)return output(await blender())
+  const image=cmd==='image'
+  const submit=cmd==='complete'||cmd==='progress'
+  const job=typeof a==='string'&&/^[A-Za-z0-9_-]{16}$/.test(a)&&
+    (submit&&args.length>=3||image&&(args.length===3||args.length===4&&['concept','assets'].includes(args[3])))
+  requireValid(job||['jobs','skills'].includes(cmd)&&args.length===1||['draft','check'].includes(cmd)&&args.length===2,'Unsupported command. See --help')
+  const {files,fallback}=submit?submissionOptions(cmd,args):{}
+  const origin=site(env.NINEBIX_URL),token=env.NINEBIX_TOKEN
+  requireValid(/^9bx_[a-zA-Z0-9_-]{43}$/.test(token),'Expected NINEBIX_TOKEN')
+  async function request(route,body,stage){
+    const binary=Buffer.isBuffer(body)
+    const response=await fetcher(origin+'/api/v1/'+route,{redirect:'error',credentials:'omit',signal:AbortSignal.timeout(30000),
+      method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':binary?'image/png':'application/json'}:{}),
+        ...(stage?{'X-Jatpop-Stage':stage}:{})},
+      ...(body?{body:binary?body:JSON.stringify(clean(body,env))}:{})})
+    requireValid(response.ok,'Jatpop HTTP '+response.status)
+    return response
+  }
+  async function upload(bytes,stage){
+    const response=await request('jobs/'+a+'/image',bytes,stage)
+    const {png,width,height}=await response.json()
+    requireValid(typeof png==='string'&&/^[a-f0-9]{64}$/.test(png)&&width===bytes.readUInt32BE(16)&&height===bytes.readUInt32BE(20),'Invalid image response')
+    return {png,width,height}
+  }
+  if(image)return output(await upload(await pngBytes(b),args[3]))
+  let body
+  if(submit||cmd==='draft'||cmd==='check'){
+    const v=await json(job?b:a)
+    if(cmd==='progress'){
+      body=progress(v,files)
+    }else if(cmd==='check'){
+      const item=exact(v,['stage','artifact'])?v.artifact:v
+      requireValid(v.stage===item?.stage)
+      body={stage:v.stage,artifact:artifact(item)}
+    }else if(cmd==='complete'&&v?.stage==='chat'){
+      requireValid(exact(v,['stage','reply'])&&typeof v.reply==='string'&&v.reply.trim().length>0&&[...v.reply].length<=2000)
+      body={artifact:v}
+    }else body=cmd==='complete'&&v?.stage?{artifact:artifact(v,files)}:{game:legacy(v)}
+    if(cmd==='complete')Object.assign(body,fallbackFields(v.visuals,fallback))
+    if(files?.size){
+      clean(body,env)
+      const pending=await attachments(v,files,env)
+      for(const {row,bytes} of pending)Object.assign(row,await upload(bytes,v.stage))
+    }
+  }
+  const route=job?'jobs/'+a+'/'+cmd:cmd==='draft'?'drafts':cmd==='check'?'skills/check':cmd
+  const response=await request(route,body)
+  if(cmd==='progress'){
+    // Acknowledgements order Studio snapshots. Never echo server text or URLs.
+    const ack=await response.json()
+    requireValid(ack?.ok===true&&Number.isSafeInteger(ack.seq)&&ack.seq>0,'Invalid progress acknowledgement')
+    const images=body.visuals.filter(v=>files.has(v.id)).map(({id,png,width,height})=>({id,png,width,height}))
+    return output({ok:true,id:a,seq:ack.seq,...(images.length?{images}:{})})
+  }
+  if(job)return output({ok:true,id:a,...(fallback?{svgFallback:fallback}:{})})
+  const data=clean(await response.json(),env)
+  if(cmd==='draft')return output({project:data.project})
+  if(cmd==='jobs'){
+    requireValid(Array.isArray(data.jobs))
+    return output({jobs:data.jobs.map(({id,prompt,lang,stage,conversational,supportsProgress,assets,mode,actionHud,standard})=>
+      ({id,prompt,lang,stage,conversational,supportsProgress,
+        ...(['3d','2d'].includes(mode)?{mode,actionHud:actionHud===true}:{}),
+        ...(standard?.version===gameStandard.version?{standard:gameStandard}:{}),
+        ...(Array.isArray(assets)?{assets:assets.map(({id,width,height,kind})=>({id,width,height,kind}))}:{})}))})
+  }
+  if(cmd==='skills')return output({version:data.version,skills:data.skills.map(({id,name})=>({id,name})),capabilities:data.capabilities,
+    ...(data.standard?.version===gameStandard.version?{standard:gameStandard}:{})})
+  return output({ok:data.ok,stage:data.stage,checks:data.checks.map(({id,passed})=>({id,passed}))})
+}
+if(import.meta.main)bridge(process.argv.slice(2)).catch(error=>{
+  console.error(error.name==='Error'&&!error.code?error.message:'Connector failed')
+  process.exitCode=1
+})

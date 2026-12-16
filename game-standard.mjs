@@ -1,0 +1,174 @@
+// Public, portable production contract. Keep free of credentials, private
+// instructions, project data, Node dependencies and executable game code.
+export const gameStandard = Object.freeze({
+  version:2,defaultMode:'3d',
+  display:{directive:'// @size adaptive-hd',landscape:{width:1920,height:1080},portrait:{width:1080,height:1920},
+    resize:'Reflow the scene, HUD and hit areas on input.resized. Keep round state on rotation.'},
+  graphics:{
+    '3d':{directive:'// @three',engine:'Three.js r180',assets:'Local Blender, GPU when available. Save .blend and export .glb for authored models.',
+      view:'Use real geometry, lights and camera. 2.5D is a camera view of the 3D scene.'},
+    '2d':{directive:'// @2d',engine:'Canvas 2D',when:'Explicitly requested 2D only. Phaser 3 is standalone only, not available in the Studio worker.'},
+    headers:'Size first, mode second, optional // @controls action third. Use // @models for supplied Studio models only.'
+  },
+  art:{
+    images:'Image-capable agents must generate PNG concept studies and actual in-game image assets. Keep lettering and controls editable outside the art.',
+    generation:'Use your own authorized image-generation tool directly. Inspect the generated artwork and attach it to the assigned stage. Never ask the player to register artwork or run an extra tool. Use the final IDs in the playable scene.',
+    svg:'Diagrams and annotation overlays. For image art only, record affected IDs and a fallback reason of unavailable or generation-failed.',
+    views:['front','back','left','right','top','bottom'],
+    reference:'Generate six orthographic images per main 3D subject from one chosen design. Lock pose, scale, landmarks and materials. Rotate the camera only.',
+    drawings:'Align plans, elevations, sections and detail views on shared axes, origin, units and scale. Dimension parts, joins, tolerances, pivots, movement and material boundaries.',
+    validation:'Overlay Blender orthographic renders on the references. Check silhouette, joints, clearances and readability in the gameplay camera.'
+  },
+  controls:{action:'// @controls action',move:'WASD/arrows or lower left touch stick',attack:'J/Space or lower right touch attack',skill:'K or touch skill above attack',
+    inputs:['input.stick','input.attackPressed','input.skillPressed'],other:'Use the genre’s native touch, pointer and keyboard inputs.',
+    camera:'Automatic zoom, shake and camera effects off until enabled in settings.'},
+  interface:{
+    grid:{unit:'CSS px',base:8,fine:4,columns:4,wideColumns:12,wideMin:768,minTouch:48,gap:8},
+    joystick:{
+      anchor:'bottom-left',landscape:{widthPercent:34,heightPercent:43},portrait:{widthPercent:50,heightPercent:32},
+      behavior:'In touch action mode, the first contact anywhere in the movement zone is the neutral center. Drag relative to that origin with a dead zone and bounded output. Track one movement pointer independently of attack and skill. Clear on release, cancel, lost capture, pause, blur, resize or mode change. Keep menus and other gestures outside this input layer.'
+    },
+    safeArea:'On mobile web and installed apps, including fullscreen, extend scenery to the edges but keep HUD, touch controls, tabs and dialogs inside the safe area on all four sides. Account for cutouts, home indicator and system bars once at the outer host. Use the resulting game surface without subtracting insets again. Reflow on rotation, viewport changes and fullscreen entry/exit. Test portrait and both landscape directions.',
+    platform:{
+      device:['desktop','mobile'],surface:['web','app'],controlMode:['keyboard','touch'],
+      defaults:{desktop:'keyboard',mobile:'touch'},
+      rule:'Use the runtime host for device, surface and input mode. Width changes grid density only. Preserve explicit hybrid mode switches across rotations. Require confirmed host support for app-only features.',
+      keyboard:'Desktop uses keyboard by default even in narrow windows. RPG lobbies use bottom tabs with mouse and number shortcuts. In combat use a bottom shortcut hotbar with key labels. No virtual joystick in keyboard mode. For direct combat use WASD/arrows to move, J/Space to attack and K for skill.',
+      touch:'Mobile uses touch by default even in landscape. Use bottom tabs for multi-section menus. Only for direct movement and combat, clear the tabs for a lower left joystick and right attack and skill buttons. Preserve other genres’ gestures.'
+    },
+    navigation:{minTabs:3,maxTabs:5,rule:'For multi-section lobbies use equal fixed bottom tabs on both mobile and desktop. Keep icon, label, order and active state consistent. Open details in a bottom sheet above the tabs. Keep primary actions visible and scroll only long content. Use mouse and number hotkeys on desktop. Hide tabs in combat. Respect safe areas and genre controls.'},
+    icon:{size:24,rule:'Give each control one simple, recognizable monochrome glyph. Match stroke and keyline, reserve one muted accent for selection. Pair with a short label or accessible name. No photos, emoji or painted buttons.'},
+    dialog:'Align title, scrollable body and fixed actions to the same grid. Keep the close button reachable, block input behind the modal and return focus to the opener.',
+    motion:{minMs:160,maxMs:220,rule:'Ease panel transitions without delaying input. Skip decorative motion in reduced motion mode.'},
+    combat:{outgoing:'hit',incoming:'damage',rule:'In combat distinguish a crisp confirmed hit from a lower damage cue. Trigger once per resolved contact, never on press or per frame. Limit overlap, respect mute and show distinct visual cues.'},
+    monsters:{
+      events:['step','leap','land','windup','attack','hurt','defeat'],
+      rule:'When monsters are present, pair every supported movement, leap and attack animation with a synchronized sound. For each creature map motion phases to event markers, poses, sounds and cancellation. Match footfalls or glide pulses to movement, crouch and takeoff to leap, contact to landing, readable warning to windup, release to attack, then recovery. Use distinct hurt and defeat reactions. Do not add unsupported actions or monsters.',
+      audio:'Use sound.monster(kind, strength) in Studio at animation markers, once per occurrence. Strength is proximity from 0 (silent) to 1 (near). Filter distant actors and repetitive crowd noise. A missed attack can play a swing but never a damage sound. Prioritize player damage and nearby warnings. Avoid duplicate contact tones.',
+      qa:'Test idle versus motion, interrupted and missed actions, simultaneous enemies, pause, restart and mute. Confirm readable poses and warning timing even with sound and motion effects off.'
+    },
+    checks:{
+      plan:'Specify both layouts, component bounds, selected, pressed, disabled and focus states, transitions and event-to-SFX mapping. Reserve clear space for host reward offers at the lobby, safe breaks and results. Preserve authored placements.',
+      concept:'Check both compositions with editable UI overlays. Reserve clear space for labels, lists, controls and dialogs outside the focal action.',
+      assets:'Keep every control glyph and state independent of scene art and text. Inspect silhouettes at final size and record separate combat cues when applicable.',
+      game:'Rebuild shared draw and hit rectangles on resize. Keep selection and progress. In Studio use W/input.cssWidth and H/input.cssHeight to scale CSS to logical coordinates on input.resized. If missing or zero, assume 291x518 portrait or 518x291 landscape and verify on device. Honor input.reducedMotion. Leave missing reward placements to the host. Never duplicate buttons, autoplay ads or cover input. Report inCombat through active threats and recovery. Call finish(score, won) once per result.',
+      qa:'Test a narrow desktop window, a landscape phone and hybrid mode changes. Rotate with an open menu, try long labels, keyboard and touch. Verify no clipping or overlap. Compare rapid hits and damage with audio on and muted. Verify client-only gameplay by default, including AI and shared-device play. Launch and retry must not open rooms, matchmaking, chat or sockets. Test requested online play separately on a supported host after player opt-in. Report untested paths.'
+    }
+  },
+  online:{
+    default:'Default to client-only gameplay and resolve state and rules locally. Genre, real-time combat, duels, AI, co-op, shared-device play and a lobby do not imply online play. Require an explicit creator request for online features. Only a supported host may connect rooms, matchmaking or chat after player opt-in. Game code never opens sockets. Keep account saves, ads and purchases separate from multiplayer.',
+    planning:'For an online request, recommend asynchronous play first unless the creator explicitly needs simultaneous play. In their language, propose a genre-specific loop playable at different times, such as a shared challenge code with a deterministic course and manual score comparison, or racing a locally recorded ghost. Explain how to start, compare, retry and play alone without occupying a channel. If shared live movement is unclear, ask whether players must see each other move before selecting a live channel. Never invent server APIs, offline progress, cross-player storage, rankings or replay uploads.',
+    plans:'Free and Single (KRW 5,500) allow unlimited monthly 1v1 starts with a host-confirmed ad per room opened by the inviter. Multi (KRW 9,900) includes 3,000 monthly rooms from 1v1 to 4v4. Small (KRW 20,900) includes 3,000 monthly 1v1 starts for separate games without a live channel. It excludes team rooms. Multi and Small waive room ads within the included quota. Server saves cover 300 players per Single game and 1,000 per Multi or Small game. Free uses device storage. Keep the device fallback.',
+    extensions:'When a supported quota is exhausted, only the platform host may offer an explicit rewarded ad for one room, one game download within ten minutes or five minutes for one live player. Wait for verification or offer retry and cancel. Do not grant extra seats, saves, points or cash. Never implement ads or entitlement checks in authored game code. Keep monthly usage, plan details and infrastructure out of player-facing UI. The host alone shows available play actions and confirmed save status. Call finish(score, won) exactly once when the round is settled. The host detects final clears and results. Damage, intermediate scores and sound cues never trigger an ad. '+
+      'New review submissions require creator consent for game.ads=true. On Free, Single and exhausted plans, reserve space for host reward buttons at the lobby, safe breaks and each result. The host enforces these placements and a 90-second quiet period after viewing. Support pause and resume. In long solo sessions the host checks for three idle seconds without combat every 180 seconds. Return boolean inCombat among the first 24 status fields even in solo combat games. Keep it true through threats and recovery. '+
+      'After creator consent, the host automatically places missing reward buttons at appropriate safe points. Preserve existing placements and avoid duplicates. Multi and Small default to ads off within allowance. Creators can enable them and adjust placement, spacing, rounds and approved videos. Respect eligible opt-outs. Paid promo campaigns remain exempt. Newly confirmed ad revenue under the current agreement goes 40% to the creator, 20% to marketing, 20% to maintenance and 20% to 9BIX. House videos do not earn ad revenue. A fresh player press is required for each video. Preserve Play, Replay and Exit, even on cancellation or ad failure. Check both orientations for overlap and test replay before a delayed reward arrives. Never autoplay or repeat a reward on duplicate end events.'
+  },
+  scoreRooms:{
+    host:'Invite-only score rooms require a simultaneous start. The host alternates teams by join order, starts all players together and compares team totals. No shared movement. Keep gameplay local and finish with the individual score. Do not open sockets or add a channel directive for score matches.'
+  },
+  channel:{
+    directive:'// @channel small',
+    host:'Only for an explicit shared online world request. Put this directive in the first five lines after graphics and control directives. Keep the solo path playable. The player opts in on Jatpop. Small includes one channel for one reviewed game at a time per creator, up to 20 players and 250 full-capacity hours per month. No score room in the same live title, custom servers, shards or MMO.',
+    snapshot:'input.party may be absent. When present, use me, capacity, rev and players [{id,x,y,dx,dy,action}]. The host reconstructs full snapshots from WebSocket changes or HTTP fallback. Positions are normalized 0..1, velocity axes -1..1, action 0 idle, 1 attack, 2 skill. Interpolate shared movement. Only the host reads controls. No chat, damage, inventory or award authority. Return a top-level boolean inCombat among the first 24 frame status fields. Set it true during combat, incoming threats, automatic attacks and recovery, and false at safe breaks. After three idle seconds the host may show a live extension button. Only a fresh player press begins a cancellable five-second countdown. Any combat or resumed input cancels it. Keep solo controls usable while no peers are present.'
+  },
+  save:{
+    host:'input.save is optional in standalone play of approved Studio originals. Requires a signed-in player and a developer subscription for writes.',
+    read:'When available, validate and restore data once. Null means new. Preserve read-only progress and allow guest play. The host automatically handles per-game cloud limits and device-only saves.',
+    write:'When writable, checkpoint(data) accepts a JSON object up to 16 KiB after meaningful changes. Check status for confirmation. Never store credentials, personal data, Pop or verified rewards.'
+  },
+  workflow:['plan','asset inventory','HTML screens in both orientations','concept','assets','game','playable QA','private review'],
+  qa:['portrait','landscape','rotate mid-round','input and feedback','goal, outcome and replay'],
+  verification:'Structural checks only. Verify both layouts and gameplay in a player.'
+})
+
+// The public contract and each stage's authoring instructions share the
+// same values. The image generator receives artwork directions separately.
+export function interfaceGuide(stage){
+  const {grid:g,platform,navigation:n,icon,dialog,motion,combat,checks,joystick,monsters}=gameStandard.interface
+  if(typeof stage!=='string'||!Object.hasOwn(checks,stage))return ''
+  const rules=[checks[stage]]
+  if(stage!=='assets'){
+    rules.push(`Use a grid in ${g.unit} with ${g.base} base, ${g.fine} fine, ${g.columns} columns below ${g.wideMin} usable width and ${g.wideColumns} from there. Align every menu, button and popup. Minimum touch ${g.minTouch}x${g.minTouch}, gap ${g.gap}.`,
+      platform.rule,platform.keyboard,platform.touch,gameStandard.interface.safeArea,
+      `Floating stick zone at ${joystick.anchor} of the usable playfield: landscape ${joystick.landscape.widthPercent}% x ${joystick.landscape.heightPercent}%, portrait ${joystick.portrait.widthPercent}% x ${joystick.portrait.heightPercent}%. ${joystick.behavior} In Studio the host supplies this layer for action games.`,
+      `Use ${n.minTabs}-${n.maxTabs} tabs where needed. ${n.rule}`,dialog)
+  }
+  rules.push(`Size icons at ${icon.size} ${g.unit}. ${icon.rule}`)
+  rules.push(monsters.rule)
+  if(stage==='game'||stage==='qa')rules.push(monsters.audio,'Allowed monster cues: '+monsters.events.join(', ')+'.',monsters.qa)
+  if(stage!=='concept'){
+    if(stage!=='assets')rules.push(`Use ${motion.minMs}-${motion.maxMs} ms transitions. ${motion.rule}`)
+    rules.push(combat.rule)
+  }
+  if(stage==='game')rules.push(
+    `Read input.device (${platform.device.join('/')}), input.surface (${platform.surface.join('/')}) and input.controlMode (${platform.controlMode.join('/')}). Follow the current control mode. Only for direct action reserve the Studio host controls without drawing them twice.`,
+    `In Studio combat use sound.hit('${combat.outgoing}',x,y) for dealt hits and sound.hit('${combat.incoming}',x,y) for damage taken. The host plays one contact per paint. Avoid duplicate tones.`)
+  return rules.join(' ')
+}
+
+// A rendering request is explicit. A 2D HUD or a sprite in a 3D world is
+// not a request to convert the world to 2D.
+export function requestedMode(text){
+  if(typeof text!=='string')return null
+  const s=text.normalize('NFKC').toLowerCase()
+  let two=false
+  for(const match of s.matchAll(/(?<![a-z0-9])(?:2[.,]5\s*d|[23]\s*d|[23]\s*(?:차원|次元|维|維))(?![a-z0-9])/gu)){
+    const before=s.slice(Math.max(0,match.index-20),match.index)
+    const after=s.slice(match.index+match[0].length,match.index+match[0].length+24)
+    if(/(?:\b(?:no|not|without|avoid|instead of|rather than|sin)|не)\s*$/.test(before)||
+      /^\s*(?:(?:가|은|는|이|도|을|를|로)?\s*(?:아니|아닌|말고|제외|금지|빼고|대신)|(?:ui|hud)\b|じゃなく|ではなく)/i.test(after))continue
+    if(!/^2\s*(?:d|차원|次元|维|維)/.test(match[0]))return '3d'
+    two=true
+  }
+  return two?'2d':null
+}
+// This is a portable structural lint, not a proof of safe or playable code.
+// Ignore ordinary comments and literals. Never load or execute a submission.
+function evidence(code){
+  return code.replace(/\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\x60(?:\\[\s\S]|[^\x60\\])*\x60/g,' ')
+}
+
+// Placement hints only. The host confirms actual breaks and reward requests.
+export function rewardSignals(code){
+  if(typeof code!=='string')return {manual:false,finishes:false,live:false}
+  const src=evidence(code)
+  return {
+    manual:/\bstore\s*\??\.\s*reward\s*(?:\?\.\s*)?\(/.test(src),
+    finishes:/\bfinish\s*\(/.test(src),
+    live:code.slice(0,512).split(/\r?\n/,5).some(line=>line.trim()===gameStandard.channel.directive)
+  }
+}
+
+export function standardChecks(code,{mode,action=false,lighting=false}={}){
+  const header=code.split(/\r?\n/,4).map(s=>s.trim())
+  const checks=[]
+  const check=(id,passed)=>checks.push({id,passed:!!passed})
+  const hd=header[0]===gameStandard.display.directive&&!header.slice(1).some(line=>/^\/\/\s*@size\b/.test(line))
+  check('adaptive_hd',hd)
+  if(!hd)return checks
+  const three=header[1]==='// @three',two=header[1]==='// @2d'
+  const controls=header.slice(0,3).includes('// @controls action')
+  const src=evidence(code)
+  check('render_mode',(three||two)&&(!mode||mode===(three?'3d':'2d'))&&
+    !header.slice(2).some(s=>/^\/\/\s*@(2d|three)$/.test(s)))
+  check('frame',/\breturn\b/.test(src)&&/\bfunction\b|=>/.test(src))
+  check('viewport',(/\bW\b/.test(src)&&/\bH\b/.test(src))||
+    (/\.\s*width\b/.test(src)&&/\.\s*height\b/.test(src)))
+  const scene=/\bTHREE\b/.test(src)&&/\bWebGLRenderer\b/.test(src)&&/\bScene\b/.test(src)&&
+    /\b(?:Perspective|Orthographic)Camera\b/.test(src)&&/\b(?:InstancedMesh|SkinnedMesh|Mesh|Points|models|terrain)\b/.test(src)&&
+    /\.\s*render\s*\(/.test(src)
+  // Terrain supplies its own Three.js renderer, scene, geometry and camera.
+  const terrain=/\bterrain\s*\.\s*(?:draw|render)\s*\(/.test(src)
+  check('renderer',three?scene||terrain:two&&/\bctx\b/.test(src)&&
+    /\.\s*(?:fillRect|strokeRect|stroke|fill|drawImage|putImageData|fillText|strokeText)\s*\(/.test(src))
+  if(lighting&&three)check('lighting',/\b(?:Hemisphere|Directional|Point|Spot|Ambient|RectArea)Light\s*\(/.test(src))
+  const names=new Set(['input'])
+  for(const m of src.matchAll(/\(\s*\w+\s*,\s*(\w+)\s*\)\s*(?:=>|\{)/g))names.add(m[1])
+  const used=new Set()
+  for(const m of src.matchAll(/\b(\w+)\s*\??\.\s*(x|y|down|pressed|released|keys|stick|attack(?:Pressed)?|skill(?:Pressed)?)\b/g))
+    if(names.has(m[1]))used.add(m[2])
+  check('controls',used.size>0)
+  if(action||controls)check('action_inputs',controls&&used.has('stick')&&
+    (used.has('attack')||used.has('attackPressed'))&&(used.has('skill')||used.has('skillPressed')))
+  return checks
+}
