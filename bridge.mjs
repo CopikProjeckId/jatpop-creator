@@ -51,7 +51,7 @@ function assignment(value){
   return {id:value.id,stage:value.stage}
 }
 // Only fixed protocol codes can appear in errors. Never echo server bodies.
-const recoverable=new Set(['progress_required','svg_fallback_required','invalid_svg_fallback','job_completed',
+const recoverable=new Set(['refinement_required','progress_required','svg_fallback_required','invalid_svg_fallback','job_completed',
   'job_limit','not_found','invalid_token','invalid_project','invalid_run','invalid_stage','project_changed','game_action_inputs','game_action_state'])
 async function localFile(path,limit){
   requireValid(typeof path==='string'&&!/^[/\\]{2}/.test(path)&&!/[?*[\]{}\p{Cc}]/u.test(path)&&
@@ -163,6 +163,13 @@ function progress(v,files){
     concept:['direction'],assets:['direction'],game:['title','description'],chat:[]}
   requireValid(isObject(v)&&Object.hasOwn(allowed,v.stage)&&isObject(v.fields)&&Array.isArray(v.visuals))
   const optional=v.stage==='game'?['scene','focusAsset'].filter(k=>Object.hasOwn(v,k)):[]
+  if(Object.hasOwn(v,'refinement')){
+    requireValid(['assets','game'].includes(v.stage)&&['form','motion'].includes(v.refinement)&&
+      exact(v.fields,['reply'])&&typeof v.fields.reply==='string'&&v.fields.reply.trim()&&[...v.fields.reply].length<=500&&
+      !optional.length&&!v.visuals.length&&v.codeChars===0,
+      'For each refinement send form or motion, a short inspection reply (1–500 characters), empty visuals and zero codeChars.')
+    optional.push('refinement')
+  }
   requireValid(exact(v,['stage','fields','visuals','codeChars',...optional]))
   const limits={reply:2000,title:80,description:500}
   requireValid(Object.entries(v.fields).every(([k,val])=>(k==='reply'||allowed[v.stage].includes(k))&&
@@ -311,7 +318,7 @@ function playtestReview(code,run){
   if(!/\.\s*(?:pressed|down|released)\b/.test(src)||!/\.\s*keys\b/.test(src)&&!run.actionHud)
     review.push('Verify touch and keyboard input, held presses, release and mode changes from pause.')
   if(!/\bfinish\s*\(/.test(src))review.push('Check that a round can end with finish(score,won) and replay without an ad.')
-  review.push(run.actionHud?'Check that the stick and hotbar disappear on menus, turn selection and results.':
+  review.push(run.actionHud?'Keep the touch stick out of menus, turn selection and results. Test keyboard controls after the first hint vanishes in portrait and landscape. Return keyboardGuide:false for custom guidance.':
     'Check the intended gestures with no host joystick on the board or menus.')
   return review
 }
@@ -420,6 +427,8 @@ export async function bridge(args,{env=process.env,fetcher=fetch,output=v=>conso
     const current=matches[0],target=stage??current?.stage
     const finalAssets=cmd==='complete'&&target==='assets'
     const legacy=current&&!Object.hasOwn(current,'localConcept')
+    requireValid(!finalAssets||!current?.refinement||current.refinement==='done',
+      'refinement_required: report the form and motion checks in order before uploading any final files.')
     requireValid(matches.length===1&&['concept','assets'].includes(target)&&
       (legacy&&(current.stage===target||current.conversational===true)||
        finalAssets&&current.localConcept===true&&current.stage==='assets'),
@@ -504,11 +513,12 @@ export async function bridge(args,{env=process.env,fetcher=fetch,output=v=>conso
   if(cmd==='jobs'){
     requireValid(Array.isArray(data.jobs))
     return output({jobs:data.jobs.filter(row=>!a||row.project===a)
-      .map(({id,project,prompt,lang,stage,conversational,supportsProgress,requireProgress,assets,mode,actionHud,pixelArt,localConcept,standard})=>
+      .map(({id,project,prompt,lang,stage,conversational,supportsProgress,requireProgress,assets,mode,actionHud,pixelArt,localConcept,refinement,standard})=>
       ({id,...(projectId(project)?{project}:{}),prompt,lang,stage,conversational,supportsProgress,...(requireProgress?{requireProgress:true}:{}),
         ...(['3d','2d'].includes(mode)?{mode,actionHud:actionHud===true}:{}),
         ...(mode==='2d'&&pixelArt===true?{pixelArt:true}:{}),
         ...(localConcept===true?{localConcept:true}:{}),
+        ...(localConcept===true&&['assets','game'].includes(stage)&&['form','motion','done'].includes(refinement)?{refinement}:{}),
         ...(standard?.version===gameStandard.version?{standard:gameStandard}:{}),
         ...(Array.isArray(assets)?{assets:assets.map(({id,width,height,kind,atlas})=>({id,width,height,kind,
           ...(mode==='2d'&&kind==='image'&&validPixelAtlas(atlas,width,height)?{atlas}:{})}))}:{})}))})

@@ -28,6 +28,8 @@ export const gameStandard = Object.freeze({
       atlas:'Group animation clips for one subject in one RGBA8 PNG using the atlas command. On assets completion send --image ID name.png --atlas ID name.json. Exclude local paths and source frames.',
       playback:'Use drawSprite(id,clip,elapsedSeconds,x,y,scale,flipX=false) with an integer scale and pixel pivot. Test loops, final frames, pose changes and both layouts. Keep the HUD separate.'
     },
+    quality:'For 3D and 2.5D, imagine the most beautiful, exhilarating version of this world and carry that ambition into every playable moment. Make light, materials, weight and motion feel as close to real life as the chosen style allows, from a quiet idle to the instant of impact. Let the finest details tell the player what just happened. Unless a style is specified, pursue the highest practical photorealism in every shot. Preserve the creator’s style, legible play, performance and reduced motion.',
+    refinement:'Connected agents must refine every draft at least twice before delivery. First improve form, materials, light and composition. Then improve motion, impact, effects, sound and clarity. Recheck both orientations after each pass. On localConcept assets send direction first. For jobs with refinement, report form then motion in distinct progress updates with only fields.reply, empty visuals and zero codeChars. Each report names an observed issue, the change and what you verified. Never fabricate a pass. Only internal quick creation may deliver a first-pass voxel build.',
     images:'Choose the style, palette, materials, subjects and production tools for the game. Create the actual playable assets yourself. Keep lettering and controls editable. Use PNG for raster uploads.',
     generation:'Model, draw, program or use optional authorized tools. Inspect the final assets in the playable scene. Handle registration yourself using real asset IDs. Keep private inputs out of tools and submissions.',
     svg:'Use SVG freely for local work. For Studio SVG visual submissions supply the applicable fallback reason of unavailable or generation-failed.',
@@ -66,7 +68,7 @@ export const gameStandard = Object.freeze({
       device:['desktop','mobile'],surface:['web','app'],controlMode:['keyboard','touch'],
       defaults:{desktop:'keyboard',mobile:'touch'},
       rule:'Use the runtime host for device, surface and input mode. Width changes grid density only. Preserve explicit hybrid mode switches across rotations. Require confirmed host support for app-only features.',
-      keyboard:'Desktop uses keyboard by default even in narrow windows. RPG lobbies use bottom tabs with mouse and number shortcuts. Only during direct movement with combat use a bottom shortcut hotbar with key labels. No virtual joystick in keyboard mode. For direct combat use WASD/arrows to move, J/Space to attack and K for skill.',
+      keyboard:'Desktop uses keyboard by default even in narrow windows. Respect the creator’s controls first, otherwise choose inputs and teaching moments that suit the game. RPG lobbies may use bottom tabs with mouse and number shortcuts. No virtual joystick in keyboard mode. In portrait and landscape, teach keys briefly on first use or in help. Never pin a direction guide or reserve a keyboard strip. Studio action defaults are WASD/arrows to move, J/Space to attack and K for skill. For your own guidance or none, return keyboardGuide:false among the first 24 frame status fields. Keep actual controls working.',
       touch:'Mobile uses touch by default even in landscape. Use bottom tabs for multi-section menus. Only for direct movement and combat, clear the tabs for a lower left joystick and right attack and skill buttons. Preserve other genres’ gestures.'
     },
     navigation:{minTabs:3,maxTabs:5,rule:'For multi-section lobbies use equal fixed bottom tabs on both mobile and desktop. Keep icon, label, order and active state consistent. Open details in a bottom sheet above the tabs. Keep primary actions visible and scroll only long content. Use mouse and number hotkeys on desktop. Hide tabs in combat. Respect safe areas and genre controls.'},
@@ -120,6 +122,7 @@ export function interfaceGuide(stage){
   if(typeof stage!=='string'||!Object.hasOwn(checks,stage))return ''
   const rules=[checks[stage]]
   const {design,art}=gameStandard
+  rules.push(art.quality,art.refinement)
   if(stage==='plan')rules.push(...Object.values(design))
   if(stage==='game'||stage==='qa')rules.push(design.merge,design.freeForAll,design.defense)
   if(stage==='assets')rules.push(art.images,art.generation,art.reference,art.drawings)

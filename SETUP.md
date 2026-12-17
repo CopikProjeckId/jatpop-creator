@@ -8,7 +8,7 @@ Use the 40 lowercase hexadecimal characters after the @ in the supplied CDN link
 
 Verify the SHA-256 of jatpop.mjs before running it. Stop on a mismatch.
 
-`8c1216812803f9a229e08b0b3f8f622e263635cebb19bca8e76b4efe0ac107d8`
+`8b9317668fd2545e3d59f40c2a64b28d3d54e14cee1abf78186d931c40170e29`
 
 Review the file and run `node jatpop.mjs fetch COMMIT`, replacing COMMIT with that exact value. This verifies all file hashes before writing them into a new directory. It does not install a skill or run downloaded code. If a matching Git checkout or local npm package is already available, use its root instead.
 
@@ -28,6 +28,10 @@ For the first two options, show the destination before writing a persistent skil
 Run `node bridge.mjs blender` from the verified kit or `node scripts/bridge.mjs blender` from the installed skill. Repeat after installing, updating or repairing Blender. Record Blender and Python versions, numpy.status and numpy.version. The probe imports NumPy in Blender's own Python. If the result is missing, import_failed or unchecked, display guidance and check `import sys`, `sys.executable`, `sys.prefix`, `import numpy` and `numpy.__version__` in the exact Blender used for export. If needed, obtain approval before installing or repairing [Blender](https://www.blender.org/download/). Leave global Python unchanged. Retest before relying on NumPy. Verify actual mesh export and GPU rendering separately.
 
 ## 4. Connect once and keep the game request in this agent
+
+Respect the creator’s input design first. In both orientations teach desktop keys briefly or on demand. If supplying your own hints or none, return keyboardGuide:false. Never pin the direction keys. For 3D and 2.5D, imagine the most beautiful, exhilarating version of this world and carry that ambition into every playable moment. Make light, materials, weight and motion feel as close to real life as the chosen style allows, from a quiet idle to the instant of impact. Let the finest details tell the player what just happened. Unless a style is specified, pursue the highest practical photorealism in every shot. Preserve the creator’s style, legible play, performance and reduced motion.
+
+Use jobs PROJECT_ID to check the current assignment. On localConcept assets send fields.direction first. Finish a local draft and make two real refinement passes. On an assignment with refinement, send separate progress snapshots with top-level refinement "form" then "motion", each with fields containing only reply (1–500 characters describing an observed issue, the change and the verification), visuals:[] and codeChars:0. Wait for each seq. Check both layouts before uploads. For a game-only revision report both passes before the normal scene. Resume at the next pending pass. Never fake checks.
 
 Design the game yourself, including controls, concrete progression, balance, recovery, updates and save compatibility. Follow the shared layout and component rules. Start with dimensions, sections and assembly notes. Skip preliminary concept illustrations unless requested. For folding assemblies account for space occupied by every part from the requested initial state through deployment. Check parent joints, pivots, limits, collision clearance and reverse travel. Keep design.json local and run `node mechanism.mjs design.json` for a sampled box check plus a local check of actual mesh motion. See README.md for the schema.
 
