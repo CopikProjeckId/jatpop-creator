@@ -8,7 +8,32 @@ Studio에서 설치 안내를 한 번 복사해 사용 중인 AI에 전달하세
 
 > Jatpop에 ‘반짝 온실’이라는 2D 퍼즐 게임을 만들어 줘. 꽃을 누르면 십자 방향으로 불이 바뀌고 모두 켜면 이겨.
 
-에이전트가 비공개 프로젝트를 준비하고 Studio 링크를 알려 줍니다. Studio에서는 기획과 그림, 화면 구성이 바뀌는 과정을 볼 수 있습니다. 창을 닫아도 실행 중인 에이전트가 다음 단계를 이어 가며, 프로젝트는 계정에 저장됩니다. 실제 플레이는 로그인한 본인의 Studio에서 진행합니다. 수정할 때는 같은 에이전트에 변경할 점만 전달하세요.
+에이전트가 비공개 프로젝트를 준비하고 Studio 링크를 알려 줍니다. Studio에서는 기획, 미술 방향, 에셋 준비 상황을 읽고 가로·세로 배치도를 볼 수 있습니다. 창을 닫아도 실행 중인 에이전트가 다음 단계를 이어 가며, 프로젝트는 계정에 저장됩니다. 실제 플레이는 로그인한 본인의 Studio에서 진행합니다. 수정할 때는 같은 에이전트에 변경할 점만 전달하세요.
+
+## 2D 픽셀 게임
+
+“도트 게임을 만들어 줘”처럼 픽셀 스타일을 요청하면 에이전트가 `mode: "2d"`와 `pixelArt: true`를 사용합니다. 일반 2D 일러스트, 2.5D, 3D 및 복셀 게임에서는 이 옵션을 생략합니다. 게임 화면은 가로 1920×1080과 세로 1080×1920을 유지하고, 픽셀 원화만 작은 격자로 정리합니다.
+
+에이전트는 [Proper Pixel Art](https://github.com/KennethJAllen/proper-pixel-art) 2.0.0을 로컬에서 실행합니다. 최초 실행에는 uv, Python 3.11 이상과 패키지 다운로드가 필요할 수 있습니다. 사용자의 원화는 외부 변환 서비스로 보내지 않습니다. 설치한 스킬에서는 명령의 파일명 앞에 `scripts/`를 붙입니다.
+
+```sh
+uv run --script pixel-art.py image sky-source.png sky.png --width 320 --height 180
+uv run --script pixel-art.py atlas fox.source.json fox.png
+node bridge.mjs preflight game.js
+node bridge.mjs complete JOB_ID assets.json --image fox fox.png --atlas fox fox.json
+```
+
+`fox.source.json`은 작업 폴더에만 둡니다. 각 프레임은 크기, 발 위치, 방향을 맞추고 투명 배경으로 그립니다. 격자가 정확한 원본에만 `"native":true`를 추가하면 격자 재검출을 건너뜁니다.
+
+```json
+{"frameWidth":48,"frameHeight":48,"pivotX":24,"pivotY":44,"columns":2,
+ "clips":[{"name":"idle","fps":6,"loop":true,"frames":["a.png","b.png"]},
+          {"name":"jump","fps":12,"loop":false,"frames":["c.png","d.png"]}]}
+```
+
+출력 파일은 투명 PNG 한 장과 `fox.json`입니다. `assets.json`의 `visuals`에 `{"id":"fox","name":"여우"}`를 둡니다. 게임 코드를 준비하고 로컬 검사 결과를 `fields.reply`로 보낸 뒤 마지막 명령을 실행합니다. 직접 API를 쓰면 등록한 이미지의 `id, name, png, width, height`와 함께 출력 JSON 객체를 `atlas`에 넣습니다. 시안에는 아틀라스를 넣지 않습니다.
+
+동작은 최대 32개로 서로 겹치지 않게 배치합니다. 격자의 왼쪽 위부터 오른쪽으로 0번부터 세며, 동작당 1~256프레임과 초당 1~60프레임을 지원합니다. Studio에서 `drawSprite("fox","idle",elapsedSeconds,x,y,4,false)`를 호출하면 기준점이 화면의 `x,y`에 놓입니다. 동작을 바꿀 때 경과 시간을 초기화하세요. 배경과 캐릭터는 정수 배율에서 확인하고 글자와 버튼은 별도로 그립니다.
 
 ## 외부 에이전트 준비
 
@@ -151,31 +176,35 @@ scene.add(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({vertexColors:
 | `node bridge.mjs jobs PROJECT_ID` | 해당 프로젝트의 대기 작업과 에셋 ID 확인 |
 | `node bridge.mjs jobs` | 기존에 배정된 작업을 찾을 때 이 연결의 대기 목록 확인 |
 | `node bridge.mjs image JOB_ID image.png` | 승인된 작업의 현재 단계에 PNG 한 장 등록 |
+| `node bridge.mjs preflight game.js` | 실행과 전송 없이 로컬에서 게임 문법과 구조 검사 |
 | `node bridge.mjs check artifact.json` | 선택한 단일 결과물을 서버에 보내 검사 |
 | `node bridge.mjs progress JOB_ID progress.json` | 지정한 작업의 중간 결과 전송 |
 | `node bridge.mjs complete JOB_ID artifact.json` | 지정한 작업의 최종 결과 전송 |
 | `node bridge.mjs draft legacy.json` | 기존 Sky 템플릿을 개인 이력에 등록 |
 
-`run.json`은 에이전트가 준비합니다. 예시로 `{"title":"반짝 온실","lang":"ko","mode":"2d","actionHud":false}`를 사용합니다. 새 프로젝트에는 이 네 항목만 필요합니다. 이전 대화나 게임 요청 원문은 넣지 않습니다. `start`가 돌려준 `project`, `id`, `stage`를 저장하세요. 같은 작품을 수정할 때는 `project`를 추가하고, 필요하면 가장 먼저 변경할 `stage`를 명시합니다.
+`run.json`은 에이전트가 준비합니다. 예시로 `{"title":"반짝 온실","lang":"ko","mode":"2d","actionHud":false}`를 사용합니다. 픽셀 게임에는 `"pixelArt":true`를 추가합니다. 이전 대화나 게임 요청 원문은 넣지 않습니다. `start`가 돌려준 `project`, `id`, `stage`를 저장하세요. 같은 작품을 수정할 때는 `project`를 추가하고, 필요하면 가장 먼저 변경할 `stage`를 명시합니다.
 
 검사 파일은 단일 결과물 또는 `{"stage":"game","artifact":{...}}` 형태입니다. `complete`는 단일 결과물만 받습니다. 게임 결과 필드는 stage, reply, title, description, code입니다. 서버에서 소유권과 형식을 확인합니다.
 
-이미지 생성 기능이 있는 에이전트가 내장 도구로 원화와 에셋을 그린 뒤 작업에 자동 첨부합니다. 크리에이터가 파일을 직접 등록할 필요는 없습니다. 로컬 게임에서는 생성한 그림 파일을 게임에서 그대로 사용합니다.
+이미지 생성 기능이 있는 에이전트가 내장 도구로 원화와 에셋을 그립니다. 시안과 작업 파일은 기기에 보관합니다. 크리에이터가 파일을 직접 등록할 필요는 없습니다. 로컬 게임에서는 생성한 그림 파일을 게임에서 그대로 사용합니다.
 
-연결된 에이전트는 `visuals`에 `{"id":"hero","name":"주인공"}`을 쓰고 `node bridge.mjs progress JOB_ID progress.json --image hero ./hero.png`로 미리보기를 갱신합니다. 여러 장이면 `--image ID 파일`을 반복합니다. 명령의 경로는 신뢰할 수 있는 로컬 생성 결과만 사용합니다. 반환된 `images`를 ID별로 이름과 합쳐 완료하면 그림을 다시 보낼 필요가 없습니다. 미리보기가 선택 사항이었던 이전 작업에 한해서는 `complete`에 같은 옵션을 바로 붙일 수 있습니다.
+연결된 에이전트는 게임 구현과 로컬 검사를 마친 후 `assets.json`의 `visuals`에 `{"id":"hero","name":"주인공"}`을 쓰고 `node bridge.mjs complete JOB_ID assets.json --image hero ./hero.png`로 실제 게임에서 쓸 파일만 한 번 올립니다. 여러 장이면 `--image ID 파일`을 반복합니다. 명령의 경로는 신뢰할 수 있는 로컬 생성 결과만 사용합니다.
 
 8비트 RGB/RGBA 비인터레이스 PNG를 받습니다. 파일당 최대 4 MiB, 한 변 1920 px, 전체 2,073,600 px까지 지원합니다. 기존 단일 `image` 명령으로 대화형 작업의 다른 허용 단계를 선택할 때만 마지막에 `concept` 또는 `assets`를 추가합니다.
 
-등록 응답의 `png,width,height`에 `id,name`을 더해 같은 작업·단계의 `visuals` 배열에 넣으세요. 시안 1~4장, 에셋 1~16개입니다. 결과에 SVG가 하나라도 있으면 `complete` 또는 `pack game.js project.json visuals.json` 명령 끝에 생성 도구가 없을 때 `--svg-fallback unavailable`, 생성 실패 시 `--svg-fallback generation-failed`를 붙입니다. 해당 단계의 PNG 등록 후 SVG만 제출할 수 없습니다.
+직접 API를 쓸 때는 등록 응답의 `png,width,height`에 `id,name`을 더해 같은 작업·단계의 `visuals` 배열에 넣으세요. 에셋은 1~16개입니다. 기존 방식에서 별도 시안 작업을 받은 경우에만 시안 1~4장을 첨부합니다. 결과에 SVG가 하나라도 있으면 `complete` 또는 `pack game.js project.json visuals.json` 명령 끝에 생성 도구가 없을 때 `--svg-fallback unavailable`, 생성 실패 시 `--svg-fallback generation-failed`를 붙입니다. 해당 단계의 PNG 등록 후 SVG만 제출할 수 없습니다.
 
 ## Studio 안에서 실시간으로 확인하기
 
-기획 → 시안 → 에셋 → 게임 단계마다 에이전트가 진행 상황과 완성본을 차례로 전송합니다. `complete` 응답의 `project`가 일치하면 `next.id`와 `next.stage`로 바로 이어 갑니다. `next`가 null이면 같은 계정으로 `https://game.9bix.com/studio/#project/PROJECT_ID`를 열어 플레이를 확인합니다. 외부 미리보기 서버, 임시 공개 링크, 공유 파일은 제공하지 않습니다. 완성된 게임의 공개는 별도 검수 절차를 따릅니다.
+새 프로젝트의 `start`는 `localConcept:true`를 자동 전송합니다. 기획 → 에셋 → 게임 순서로 진행 상황을 보내며, 시안은 에이전트가 작업 기기에만 보관합니다. 기존 프로젝트를 재개할 때는 이 필드를 생략해 원래의 단계를 유지합니다. 이전 방식과 호환해야 할 때만 `run.json`에 `"localConcept":false`를 지정합니다.
+
+`complete` 응답의 `project`가 일치하면 `next.id`와 `next.stage`로 바로 이어 갑니다. `next`가 null이면 같은 계정으로 `https://game.9bix.com/studio/#project/PROJECT_ID`를 열어 플레이를 확인합니다. 외부 미리보기 서버, 임시 공개 링크, 공유 파일은 제공하지 않습니다. 완성된 게임의 공개는 별도 검수 절차를 따릅니다.
 
 1. `start`로 시작한 모든 제작 단계에서 미리보기가 필수입니다. 전송 결과가 불명확할 때는 `node bridge.mjs jobs PROJECT_ID`와 Studio의 저장 상태를 먼저 확인하세요. 미완성 작업을 재개할 때는 같은 `project`로 `start`를 사용합니다. 완료된 게임은 수정 요청이 있을 때만 다시 시작합니다.
 2. 의미 있는 첫 결과부터 `node bridge.mjs progress JOB_ID progress.json`으로 전송합니다. 작업이 계속 바뀌면 3~5초 간격으로 모아 보냅니다. 변경이 없으면 보내지 않습니다. 작업당 분당 최대 30회입니다.
-3. 서버가 승인한 순번 `seq`를 받은 다음 최신 상태를 보냅니다. 화면이 각 요청의 전체 내용으로 교체되므로 유지할 문구와 그림도 함께 넣습니다. 취소·완료·만료된 작업에는 전송을 멈춥니다. 순번을 직접 넣거나 오래된 파일을 다시 보내지 마세요.
-4. 기획은 제목 외에 pitch 등 설계 내용을, 시안과 에셋은 한 장 이상의 완성된 그림을 보냅니다. `422 progress_required`는 같은 ID로 완전한 스냅샷을 보낸 뒤 `complete`를 재시도합니다. 게임 단계에서는 아래처럼 코드 글자 수와 두 화면의 배치를 보냅니다. `x,y`는 왼쪽 위 기준 위치, `w,h`는 크기입니다. 모두 0~1 비율이며 한 화면에 최대 32개를 배치합니다. 예시의 `hero`는 이 작업에서 받은 실제 에셋 ID로 바꾸세요.
+3. 서버가 승인한 순번 `seq`를 받은 다음 최신 상태를 보냅니다. 화면이 각 요청의 전체 내용으로 교체되므로 유지할 문구를 함께 넣습니다. 기본 방식에서는 모든 단계에 `visuals:[]`를 보내고 그림과 3D 모델을 첨부하지 않습니다. 취소·완료·만료된 작업에는 전송을 멈춥니다. 순번을 직접 넣거나 오래된 파일을 다시 보내지 마세요.
+4. 기획 단계에는 제목과 `fields.pitch` 등 설계 내용을 보냅니다. 에셋 단계에서는 `{"stage":"assets","fields":{"direction":"노을빛 강을 배경으로 합니다."},"visuals":[],"codeChars":0}`처럼 콘셉트를 먼저 설명합니다. 이후 `fields.reply`로 준비 상황을 보냅니다. 기기에서 게임 코드와 에셋 크기, 기준점, 동작, 두 화면의 배치를 검사하고 마지막에 검사 결과를 `fields.reply`에 적어야 에셋을 올릴 수 있습니다.
+5. `422 progress_required`는 같은 ID로 완전한 스냅샷을 보낸 뒤 `complete`를 재시도합니다. 게임 단계에서는 아래처럼 코드 글자 수와 두 화면의 배치를 보냅니다. Studio에서는 좌표로 SVG 배치도를 그립니다. `x,y`는 왼쪽 위 기준 위치, `w,h`는 크기입니다. 모두 0~1 비율이며 한 화면에 최대 32개를 배치합니다. 예시의 `hero`는 이 작업에서 받은 실제 에셋 ID로 바꾸세요.
 
 ```json
 {

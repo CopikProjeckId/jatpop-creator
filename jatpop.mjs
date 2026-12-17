@@ -5,12 +5,13 @@ import {mkdir,writeFile} from 'node:fs/promises'
 import {resolve} from 'node:path'
 
 const files={
-  "README.md": "5ebb8e9b6cd8c9444b61c09be2bf5a35e563d843b8a2c29efe399d2853f0d6ff",
-  "bridge.mjs": "31ead7a3f73c2b425615028dfa7f136d334cea254c5e600a5dfd49505299eec5",
-  "game-standard.mjs": "70c3cb03fee262781697673e722e05c51e1847fa5e7a7a012e5240aab58960a0",
-  "install.mjs": "4e7cc8db92f35c05d4202eb3c7149eba414532ceb39da7ce3ce33a22520361ec",
-  "ninebix-flight/SKILL.md": "11b6d00ab4bb3ebfe7f1f17fb8fee15d83e13ed31783dd5bf0618063f14b7164",
-  "export-mesh.py": "58d13abe7310046d44d049012ae6f340871824249f2212d70883f01893e5f2ed"
+  "README.md": "ee3558a0d25fd8bdb8cc54cc80d26ce987582190a604d8db95d31f83f5c3ddd4",
+  "bridge.mjs": "e6843eae0835510ba7a908c1a1d0fb13981345525fdffce6664be1344bf7d867",
+  "game-standard.mjs": "6e729d74fff87f50f7195dcc2ff1caa4e4fa8d8ae14a99ca3beace2974cbe3ff",
+  "install.mjs": "58f87b91dc792a0f32c0b6507d45a7b2a5a55e950c9692bb00c69ae7e093efbb",
+  "ninebix-flight/SKILL.md": "788ef742bb51778af644e87175e9d9e7082304d14ed46c02a811e45f96696f24",
+  "export-mesh.py": "58d13abe7310046d44d049012ae6f340871824249f2212d70883f01893e5f2ed",
+  "pixel-art.py": "1c95fc4553aafb431280ca3c5706b97af3f394858c0ef9c603b12354ebe08fad"
 }
 
 // Fetch only the public kit into a new directory. Never execute fetched files.

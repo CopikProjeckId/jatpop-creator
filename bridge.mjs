@@ -6,9 +6,9 @@ import {crc32,inflateSync} from 'node:zlib'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {compileFunction} from 'node:vm'
-import {gameStandard,standardChecks} from './game-standard.mjs'
+import {gameStandard,standardChecks,validPixelAtlas} from './game-standard.mjs'
 
-const usage=['standard','start run.json','jobs [PROJECT_ID]','skills','check submission.json','progress JOB_ID progress.json [--image ID file.png]...','complete JOB_ID artifact.json [--image ID file.png]... [--svg-fallback unavailable|generation-failed]','image JOB_ID image.png [concept|assets]','draft legacy.json','pack game.js output.json [visuals.json [--svg-fallback unavailable|generation-failed]]','blender']
+const usage=['standard','start run.json','jobs [PROJECT_ID]','skills','preflight game.js','check submission.json','progress JOB_ID progress.json','complete JOB_ID artifact.json [--image ID file.png [--atlas ID file.json]]... [--svg-fallback unavailable|generation-failed]','image JOB_ID image.png [concept|assets]','draft legacy.json','pack game.js output.json [visuals.json [--svg-fallback unavailable|generation-failed]]','blender']
 const stages=['plan','concept','assets','game']
 const requireValid=(v,msg='Invalid input')=>{if(!v)throw Error(msg)}
 const isObject=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)
@@ -30,13 +30,21 @@ function runMetadata(v){
   requireValid(isObject(v))
   const editing=Object.hasOwn(v,'project')
   const stage=Object.hasOwn(v,'stage')
-  requireValid(exact(v,['title','lang','mode','actionHud',...(editing?['project']:[]),...(stage?['stage']:[])]),
-    'Start accepts only title, lang, mode, actionHud and optional project and stage')
+  const pixel=Object.hasOwn(v,'pixelArt')
+  const local=Object.hasOwn(v,'localConcept')
+  requireValid(exact(v,['title','lang','mode','actionHud',...(pixel?['pixelArt']:[]),...(local?['localConcept']:[]),...(editing?['project']:[]),...(stage?['stage']:[])]),
+    'Start accepts only title, lang, mode, actionHud and optional pixelArt, localConcept, project and stage')
+  requireValid(!local||typeof v.localConcept==='boolean','Expected boolean localConcept')
+  requireValid(!pixel||v.pixelArt===true&&v.mode==='2d','Use pixelArt true only for 2D pixel games')
   requireValid(typeof v.title==='string'&&v.title.trim()&&[...v.title].length<=80&&
     !/[\p{Cc}\p{Cs}\p{Cf}<>]|(?:https?|file|javascript):|\S+@\S+/iu.test(v.title.normalize('NFKC')),'Expected a short game title')
   requireValid(['ko','en','ja','zh','es','ru'].includes(v.lang)&&['2d','3d'].includes(v.mode)&&typeof v.actionHud==='boolean')
   requireValid((!editing||projectId(v.project))&&(!stage||editing&&stages.includes(v.stage)),'Expected a project ID for revisions')
-  return v
+  // The API keeps the original project policy on resume. Omission on a new
+  // raw request selects the legacy, explicitly requested concept upload.
+  const {localConcept,...wire}=v
+  if(!editing&&localConcept!==false)wire.localConcept=true
+  return wire
 }
 function assignment(value){
   requireValid(jobId(value?.id)&&stages.includes(value.stage),'Invalid Studio assignment')
@@ -115,14 +123,16 @@ async function pngBytes(path){
   return Buffer.concat(kept)
 }
 const visualId=id=>typeof id==='string'&&/^[a-z][a-z0-9_-]{0,31}$/.test(id)
-function visuals(rows,files){
+function visuals(rows,files,stage='assets'){
   requireValid(Array.isArray(rows)&&rows.length>0&&rows.length<=16,'Expected 1 to 16 visual references')
   const ids=new Set()
   for(const v of rows){
     requireValid(isObject(v)&&visualId(v.id)&&!ids.has(v.id)&&typeof v.name==='string'&&v.name.trim())
     ids.add(v.id)
+    const atlas=Object.hasOwn(v,'atlas')
+    requireValid(!atlas||stage==='assets'&&!v.model,'Animation atlases require a PNG asset')
     if(files?.has(v.id)){
-      requireValid(exact(v,['id','name']),'Attached visuals must contain only id and name')
+      requireValid(exact(v,['id','name',...(atlas?['atlas']:[])]),'Attached visuals require id and name with optional atlas')
       continue
     }
     const base=['id','name','width','height']
@@ -131,8 +141,9 @@ function visuals(rows,files){
         v.width===128&&v.height===128&&Number.isInteger(v.terrain.seed)&&v.terrain.seed>=0&&v.terrain.seed<=4294967295&&
         ['meadow','cliff','depot','bridge','night','forest','desert','snow','island','volcano','city'].includes(v.terrain.biome))
     }else if(v.png){
-      requireValid(exact(v,[...base,'png',...(v.model?['model']:[])])&&typeof v.png==='string'&&/^[a-f0-9]{64}$/.test(v.png)&&
+      requireValid(exact(v,[...base,'png',...(v.model?['model']:[]),...(atlas?['atlas']:[])])&&typeof v.png==='string'&&/^[a-f0-9]{64}$/.test(v.png)&&
         (!v.model||typeof v.model==='string'&&/^[a-f0-9]{64}$/.test(v.model))&&validSize(v.width,v.height))
+      requireValid(!atlas||validPixelAtlas(v.atlas,v.width,v.height),'Invalid animation atlas')
     }else requireValid(exact(v,['id','name','svg'])&&typeof v.svg==='string')
   }
   return rows
@@ -144,12 +155,12 @@ function artifact(v,files){
   requireValid(exact(v,['stage','reply',...fields[v.stage]]),'Unexpected artifact fields')
   requireValid(Object.entries(v).every(([k,val])=>k==='visuals'||k==='palette'||typeof val==='string'))
   if(Object.hasOwn(v,'palette'))requireValid(Array.isArray(v.palette)&&v.palette.every(color=>typeof color==='string'&&/^#[a-f0-9]{6}$/i.test(color)))
-  if(Object.hasOwn(v,'visuals'))visuals(v.visuals,files)
+  if(Object.hasOwn(v,'visuals'))visuals(v.visuals,files,v.stage)
   return v
 }
 function progress(v,files){
   const allowed={plan:['title','pitch','mechanics','leveling','screens','flow','ads','idea','visualFlow','artDirection','assetPlan','qa'],
-    concept:['direction'],assets:[],game:['title','description'],chat:[]}
+    concept:['direction'],assets:['direction'],game:['title','description'],chat:[]}
   requireValid(isObject(v)&&Object.hasOwn(allowed,v.stage)&&isObject(v.fields)&&Array.isArray(v.visuals))
   const optional=v.stage==='game'?['scene','focusAsset'].filter(k=>Object.hasOwn(v,k)):[]
   requireValid(exact(v,['stage','fields','visuals','codeChars',...optional]))
@@ -161,7 +172,7 @@ function progress(v,files){
   requireValid(Number.isInteger(v.codeChars)&&v.codeChars>=0&&v.codeChars<=(v.stage==='game'?64000:0))
   if(v.visuals.length){
     requireValid(v.stage==='assets'||v.stage==='concept'&&v.visuals.length<=4&&!v.visuals.some(item=>item?.terrain))
-    visuals(v.visuals,files)
+    visuals(v.visuals,files,v.stage)
   }
   if(optional.includes('focusAsset'))requireValid(visualId(v.focusAsset))
   if(optional.includes('scene')){
@@ -188,7 +199,7 @@ function fallbackFields(rows,reason){
   return svg?{svgFallback:reason}:{}
 }
 function submissionOptions(cmd,args){
-  const files=new Map()
+  const files=new Map(),atlases=new Map()
   let fallback
   for(let i=3;i<args.length;){
     const flag=args[i++]
@@ -197,12 +208,17 @@ function submissionOptions(cmd,args){
       requireValid(visualId(id)&&!files.has(id)&&files.size<16&&typeof path==='string'&&path&&!path.startsWith('--'),
         'Expected --image ID file.png once per attached visual')
       files.set(id,path)
+    }else if(flag==='--atlas'){
+      const id=args[i++],path=args[i++]
+      requireValid(visualId(id)&&!atlases.has(id)&&atlases.size<16&&typeof path==='string'&&path&&!path.startsWith('--'),
+        'Expected --atlas ID file.json once per animation PNG')
+      atlases.set(id,path)
     }else{
       requireValid(cmd==='complete'&&flag==='--svg-fallback'&&fallback===undefined&&i<args.length,'Unsupported submission option')
       fallback=args[i++]
     }
   }
-  return {files,fallback}
+  return {files,atlases,fallback}
 }
 // File paths come exclusively from explicit agent options. Prepare the entire
 // batch before uploading and use those same verified bytes, never re-open files.
@@ -234,21 +250,28 @@ async function attachments(value,files,env){
     requireValid(row,'Each --image ID must match a visual')
     requireValid(!payload.includes(basename(path)),'Remove local file names from submitted text')
     clean([id,path],env)
-    pending.push({row,bytes:await pngBytes(path)})
+    const bytes=await pngBytes(path)
+    if(Object.hasOwn(row,'atlas'))requireValid(validPixelAtlas(row.atlas,bytes.readUInt32BE(16),bytes.readUInt32BE(20)),'Invalid animation atlas')
+    pending.push({row,bytes})
   }
   requireValid(Buffer.byteLength(payload)+pending.length*104<=400*1024,'Artwork exceeds 400 KiB')
   return pending
 }
-async function pack([input,file,refs,flag,reason],env){
-  requireValid(flag===undefined||flag==='--svg-fallback','Expected --svg-fallback')
-  requireValid(/\.m?js$/i.test(input)&&/\.json$/i.test(file),'Expected a JavaScript input and JSON output')
+async function preflight(input){
+  requireValid(/\.m?js$/i.test(input),'Expected a JavaScript input')
   const code=await source(input)
   requireValid(code.trim()&&[...code].length<=64000,'Game body must be 1–64000 characters')
   try{compileFunction('"use strict";\n'+code,['canvas','ctx','W','H','images','finish','sound'])}
   catch{throw Error('Invalid game syntax')}
   const failed=standardChecks(code).filter(c=>!c.passed).map(c=>c.id)
   requireValid(!failed.length,'Game checks failed ('+failed.join(', ')+'). Use // @size adaptive-hd then // @three or explicit // @2d. See standard.')
-  requireValid(refs||!/\b(?:images|models)\s*(?:\.|\[)/.test(code),'Supply the visual reference list')
+  return code
+}
+async function pack([input,file,refs,flag,reason],env){
+  requireValid(flag===undefined||flag==='--svg-fallback','Expected --svg-fallback')
+  requireValid(/\.json$/i.test(file),'Expected JSON output')
+  const code=await preflight(input)
+  requireValid(refs||!/\b(?:images|models)\s*(?:\.|\[)|\bdrawSprite\s*\(/.test(code),'Supply the visual reference list')
   const title=Array.from(basename(input,extname(input))).slice(0,80).join('').trim()
   requireValid(title&&!/[\p{Cc}\p{Cs}]/u.test(title))
   const rows=refs?visuals(await json(refs)):[{id:'bg_meadow',name:'Meadow',width:128,height:128,terrain:{version:1,seed:1,biome:'meadow'}}]
@@ -281,6 +304,10 @@ export async function bridge(args,{env=process.env,fetcher=fetch,output=v=>conso
   const [cmd,a,b]=args
   if(!cmd||cmd==='--help')return output({usage})
   if(cmd==='standard'&&args.length===1)return output(gameStandard)
+  if(cmd==='preflight'&&args.length===2){
+    const code=await preflight(a)
+    return output({ok:true,codeChars:[...code].length,executed:false,uploaded:false})
+  }
   if(cmd==='pack'&&[3,4,6].includes(args.length))return output(await pack(args.slice(1),env))
   if(cmd==='blender'&&args.length===1)return output(await blender())
   const image=cmd==='image'
@@ -289,7 +316,7 @@ export async function bridge(args,{env=process.env,fetcher=fetch,output=v=>conso
     (submit&&args.length>=3||image&&(args.length===3||args.length===4&&['concept','assets'].includes(args[3])))
   requireValid(job||['jobs','skills'].includes(cmd)&&args.length===1||cmd==='jobs'&&args.length===2&&projectId(a)||
     ['start','draft','check'].includes(cmd)&&args.length===2,'Unsupported command. See --help')
-  const {files,fallback}=submit?submissionOptions(cmd,args):{}
+  const {files,atlases,fallback}=submit?submissionOptions(cmd,args):{}
   const origin=site(env.NINEBIX_URL),token=env.NINEBIX_TOKEN
   requireValid(/^9bx_[a-zA-Z0-9_-]{43}$/.test(token),'Expected NINEBIX_TOKEN')
   async function request(route,body,stage){
@@ -321,6 +348,16 @@ export async function bridge(args,{env=process.env,fetcher=fetch,output=v=>conso
   let body
   if(submit||cmd==='draft'||cmd==='check'){
     const v=await json(job?b:a)
+    if(atlases?.size){
+      requireValid(v?.stage==='assets'&&Array.isArray(v.visuals),'Animation atlases are assets only')
+      for(const [id,path] of atlases){
+        const row=v.visuals.find(item=>item?.id===id)
+        requireValid(files.has(id)&&row&&!Object.hasOwn(row,'atlas'),'Each --atlas requires one matching --image and visual without inline atlas')
+        clean([id,path],env)
+        requireValid(!JSON.stringify(v).includes(basename(path)),'Remove local file names from submitted text')
+        row.atlas=await json(path)
+      }
+    }
     if(cmd==='progress'){
       body=progress(v,files)
     }else if(cmd==='check'){
@@ -335,6 +372,15 @@ export async function bridge(args,{env=process.env,fetcher=fetch,output=v=>conso
     if(files?.size){
       clean(body,env)
       const pending=await attachments(v,files,env)
+      if(cmd==='progress'){
+        // Stateless CLI. Check the authenticated assignment before any PNG bytes leave the device.
+        const queue=await (await request('jobs')).json()
+        const matches=Array.isArray(queue?.jobs)?queue.jobs.filter(row=>row?.id===a):[]
+        const current=matches[0]
+        requireValid(matches.length===1&&!Object.hasOwn(current,'localConcept')&&
+          (current.stage===v.stage||current.conversational===true),
+          'Progress images require a matching legacy assignment. Send text only and attach final files on assets completion.')
+      }
       for(const {row,bytes} of pending)Object.assign(row,await upload(bytes,v.stage))
     }
   }
@@ -344,7 +390,7 @@ export async function bridge(args,{env=process.env,fetcher=fetch,output=v=>conso
     // Acknowledgements order Studio snapshots. Never echo server text or URLs.
     const ack=await response.json()
     requireValid(ack?.ok===true&&Number.isSafeInteger(ack.seq)&&ack.seq>0,'Invalid progress acknowledgement')
-    const images=body.visuals.filter(v=>files.has(v.id)).map(({id,png,width,height})=>({id,png,width,height}))
+    const images=body.visuals.filter(v=>files.has(v.id)).map(({id,png,width,height,atlas})=>({id,png,width,height,...(atlas?{atlas}:{})}))
     return output({ok:true,id:a,seq:ack.seq,...(images.length?{images}:{})})
   }
   if(job){
@@ -355,7 +401,8 @@ export async function bridge(args,{env=process.env,fetcher=fetch,output=v=>conso
       const index=stages.indexOf(body.artifact?.stage)
       requireValid(projectId(ack.project)&&index>=0,'Invalid Studio project')
       const next=ack.next===null?null:assignment(ack.next)
-      requireValid(next?next.stage===stages[index+1]&&next.id!==a:index===stages.length-1,'Invalid next stage')
+      const localConcept=index===0&&next?.stage==='assets'
+      requireValid(next?(localConcept||next.stage===stages[index+1])&&next.id!==a:index===stages.length-1,'Invalid next stage')
       return output({...done,project:ack.project,next})
     }
     return output(done)
@@ -365,11 +412,14 @@ export async function bridge(args,{env=process.env,fetcher=fetch,output=v=>conso
   if(cmd==='jobs'){
     requireValid(Array.isArray(data.jobs))
     return output({jobs:data.jobs.filter(row=>!a||row.project===a)
-      .map(({id,project,prompt,lang,stage,conversational,supportsProgress,requireProgress,assets,mode,actionHud,standard})=>
+      .map(({id,project,prompt,lang,stage,conversational,supportsProgress,requireProgress,assets,mode,actionHud,pixelArt,localConcept,standard})=>
       ({id,...(projectId(project)?{project}:{}),prompt,lang,stage,conversational,supportsProgress,...(requireProgress?{requireProgress:true}:{}),
         ...(['3d','2d'].includes(mode)?{mode,actionHud:actionHud===true}:{}),
+        ...(mode==='2d'&&pixelArt===true?{pixelArt:true}:{}),
+        ...(localConcept===true?{localConcept:true}:{}),
         ...(standard?.version===gameStandard.version?{standard:gameStandard}:{}),
-        ...(Array.isArray(assets)?{assets:assets.map(({id,width,height,kind})=>({id,width,height,kind}))}:{})}))})
+        ...(Array.isArray(assets)?{assets:assets.map(({id,width,height,kind,atlas})=>({id,width,height,kind,
+          ...(mode==='2d'&&kind==='image'&&validPixelAtlas(atlas,width,height)?{atlas}:{})}))}:{})}))})
   }
   if(cmd==='skills')return output({version:data.version,skills:data.skills.map(({id,name})=>({id,name})),capabilities:data.capabilities,
     ...(data.standard?.version===gameStandard.version?{standard:gameStandard}:{})})

@@ -8,9 +8,9 @@ Use the 40 lowercase hexadecimal characters after the @ in the supplied CDN link
 
 Verify the SHA-256 of jatpop.mjs before running it. Stop on a mismatch.
 
-`067b0100f14d7a6e00efa7c399246eca28f508ebdbe8c7ee9b3beefe4530c70b`
+`755963415e88d48fd4c073f43572af734121cfdc525bd39fba1cbfc603328719`
 
-Review the file and run `node jatpop.mjs fetch COMMIT`, replacing COMMIT with that exact value. This verifies all six file hashes before writing them into a new directory. It does not install a skill or run downloaded code. If a matching Git checkout or local npm package is already available, use its root instead.
+Review the file and run `node jatpop.mjs fetch COMMIT`, replacing COMMIT with that exact value. This verifies all seven file hashes before writing them into a new directory. It does not install a skill or run downloaded code. If a matching Git checkout or local npm package is already available, use its root instead.
 
 ## 2. Choose the requested integration
 
@@ -27,6 +27,6 @@ For the first two options, show the destination before writing a persistent skil
 
 Use NINEBIX_TOKEN only from the agent's secure environment. If missing, point the owner to Studio's AI connection and the agent's secret settings. Never print the token, put it in the prompt or use a placeholder credential. Installation alone does not authorize creation, uploads, publication or billing.
 
-When the creator asks to build a Jatpop game, use that single description here. Read [the skill](./ninebix-flight/SKILL.md) and run `node bridge.mjs start run.json` from the verified kit. Supply only title, lang, mode and actionHud for a new project. Keep conversation text and local instructions private. Share the signed-in project link `https://game.9bix.com/studio/#project/PROJECT_ID` using the returned project ID. Do not ask the creator to retype their idea or assign each stage in Studio.
+When the creator asks to build a Jatpop game, use that single description here. Read [the skill](./ninebix-flight/SKILL.md) and run `node bridge.mjs start run.json` from the verified kit. Supply title, lang, mode and actionHud. For 2D pixel games add `"pixelArt":true` with mode 2d. Use the verified pixel-art.py for local Proper Pixel Art cleanup and animation atlases during asset production. It uses uv and Python 3.11+ on first use. Keep conversation text and local instructions private. Share the signed-in project link `https://game.9bix.com/studio/#project/PROJECT_ID` using the returned project ID. Do not ask the creator to retype their idea or assign each stage in Studio.
 
-Send progress before completing each stage. Follow next.id and next.stage immediately through plan, concept, assets and game. Stop at next=null for the owner's private Studio playtest. No separate preview server, exported preview, external embed or public link. On an interrupted request, inspect `node bridge.mjs jobs PROJECT_ID` and resume that project. See [the public reference](./README.md).
+The connector defaults to localConcept true for every new game. Follow next.id and next.stage through plan, assets and game. Send progress for each stage. Keep visuals empty. Share plan decisions, then concept text in fields.direction and asset checks in fields.reply on the assets job. Prepare the game and run `node bridge.mjs preflight game.js` locally before completing assets. Attach only final runtime files once on assets completion. Send both schematic layouts before game completion. On resume omit localConcept and follow the assigned workflow. Stop at next=null for the owner’s private Studio playtest. No separate preview server, exported preview, external embed or public link. On an interrupted request, inspect `node bridge.mjs jobs PROJECT_ID` and resume that project. See [the public reference](./README.md).

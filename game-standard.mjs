@@ -11,6 +11,13 @@ export const gameStandard = Object.freeze({
     headers:'Size first, mode second, optional // @controls action third. Use // @models for supplied Studio models only.'
   },
   art:{
+    localConcept:'Default for new runs. Keep concept art, source frames and 3D studies on the device. Stream text and normalized scene placements with empty visuals. Finish local game preflight before uploading runtime assets once on assets completion. Play only in private Studio QA.',
+    pixelArt:{
+      when:'For 2D pixel art or dot sprites set mode 2d and pixelArt true. Leave pixelArt absent for ordinary 2D, 2.5D, 3D and voxel worlds.',
+      prepare:'Run uv run --script scripts/pixel-art.py locally on generated pixel-style PNGs. Proper Pixel Art corrects the pixel grid by default. Use native only for exact pixel grids. Keep the same palette, canvas, ground line and pivot across poses.',
+      atlas:'Group animation clips for one subject in one RGBA8 PNG using the atlas command. On assets completion send --image ID name.png --atlas ID name.json. Exclude local paths and source frames.',
+      playback:'Use drawSprite(id,clip,elapsedSeconds,x,y,scale,flipX=false) with an integer scale and pixel pivot. Test loops, final frames, pose changes and both layouts. Keep the HUD separate.'
+    },
     images:'Image-capable agents must generate PNG concept studies and actual in-game image assets. Keep lettering and controls editable outside the art.',
     generation:'Use your own authorized image-generation tool directly. Inspect the generated artwork and attach it to the assigned stage. Never ask the player to register artwork or run an extra tool. Use the final IDs in the playable scene.',
     svg:'Diagrams and annotation overlays. For image art only, record affected IDs and a fallback reason of unavailable or generation-failed.',
@@ -138,6 +145,50 @@ export function requestedMode(text){
   }
   return two?'2d':null
 }
+
+// Only an explicit art style opts in. A resolution in pixels or a 3D scene
+// that happens to use pixel textures must keep its existing rendering path.
+export function requestedPixelArt(text){
+  if(typeof text!=='string'||requestedMode(text)==='3d')return false
+  const s=text.normalize('NFKC').toLowerCase()
+  if(/\bvoxel(?:s)?\b|복셀|ボクセル|体素|воксел/u.test(s))return false
+  const style=/\bpixel[-\s]?(?:art|graphics|sprites?|game|platformer|rpg)\b|\bdot[-\s]?art\b|픽셀(?:\s*(?:아트|풍|그래픽|스프라이트|게임|rpg))?|도트(?:\s*(?:아트|풍|그래픽|게임))?|ドット絵|ピクセルアート|像素(?:画|風|风|游戏)|\barte\s+p[ií]xel\b|пиксельн[а-я]*\s+(?:график|игр|стил)/gu
+  for(const match of s.matchAll(style)){
+    const before=s.slice(Math.max(0,match.index-24),match.index)
+    const after=s.slice(match.index+match[0].length,match.index+match[0].length+20)
+    if(/(?:\b(?:no|non|not|without|avoid|instead of|rather than|sin)|не)[\s-]*$|\d\s*$/u.test(before)&&
+       !/(?:8|16|32)[- ]?bit\s*$/u.test(before))continue
+    if(/^\s*(?:(?:가|은|는|이|도|을|를|로)?\s*(?:아니|아닌|말고|제외|금지|빼고|대신)|(?:ui|hud)\b|じゃなく|ではなく)/iu.test(after))continue
+    return true
+  }
+  return false
+}
+
+const atlasKeys=(v,keys)=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&
+  Object.keys(v).length===keys.length&&keys.every(key=>Object.hasOwn(v,key))
+const bounded=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max
+export function validPixelAtlas(atlas,width,height){
+  if(!atlasKeys(atlas,['version','frameWidth','frameHeight','pivotX','pivotY','clips'])||atlas.version!==1||
+    !bounded(width,1,1920)||!bounded(height,1,1920)||width*height>1920*1080)return false
+  const {frameWidth:w,frameHeight:h,pivotX,pivotY,clips}=atlas
+  if(!bounded(w,1,width)||!bounded(h,1,height)||width%w||height%h||
+    !bounded(pivotX,0,w)||!bounded(pivotY,0,h)||!Array.isArray(clips)||!bounded(clips.length,1,32))return false
+  const cells=width/w*(height/h),names=new Set(),used=new Set()
+  for(const clip of clips){
+    if(!atlasKeys(clip,['name','start','count','fps','loop']))return false
+    const {name,start,count,fps,loop}=clip
+    if(typeof name!=='string'||!/^[a-z][a-z0-9_]{0,31}$/.test(name)||names.has(name)||
+      /^(?:constructor|prototype)$|(?:9bx_|hf_)[a-z0-9_]{16,}/.test(name)||
+      !bounded(start,0,cells-1)||!bounded(count,1,256)||start+count>cells||
+      !bounded(fps,1,60)||typeof loop!=='boolean')return false
+    names.add(name)
+    for(let i=start;i<start+count;i++){
+      if(used.has(i))return false
+      used.add(i)
+    }
+  }
+  return true
+}
 // This is a portable structural lint, not a proof of safe or playable code.
 // Ignore ordinary comments and literals. Never load or execute a submission.
 export function evidence(code){
@@ -176,8 +227,9 @@ export function standardChecks(code,{mode,action=false,lighting=false}={}){
     /\.\s*render\s*\(/.test(src)
   // Terrain supplies its own Three.js renderer, scene, geometry and camera.
   const terrain=/\bterrain\s*\.\s*(?:draw|render)\s*\(/.test(src)
-  check('renderer',three?scene||terrain:two&&/\bctx\b/.test(src)&&
-    /\.\s*(?:fillRect|strokeRect|stroke|fill|drawImage|putImageData|fillText|strokeText)\s*\(/.test(src))
+  check('renderer',three?scene||terrain:two&&(/\bctx\b/.test(src)&&
+    /\.\s*(?:fillRect|strokeRect|stroke|fill|drawImage|putImageData|fillText|strokeText)\s*\(/.test(src)||
+    /\bdrawSprite\s*\(/.test(src)))
   if(lighting&&three)check('lighting',/\b(?:Hemisphere|Directional|Point|Spot|Ambient|RectArea)Light\s*\(/.test(src))
   const names=new Set(['input'])
   for(const m of src.matchAll(/\(\s*\w+\s*,\s*(\w+)\s*\)\s*(?:=>|\{)/g))names.add(m[1])
