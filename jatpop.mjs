@@ -5,13 +5,19 @@ import {mkdir,writeFile} from 'node:fs/promises'
 import {resolve} from 'node:path'
 
 const files={
-  "README.md": "a1fde97b13d5ad6a5ad71a6b776f2c08afb516f3fcd42745ea4f687e8b01ecbc",
-  "bridge.mjs": "8ae96e647b4ff66566f07214aeebdaf0f26090bf50510bcb2a6da1eb652da789",
-  "game-standard.mjs": "3ad5966a99fdc64a55ec58522c7dee1eec2a07016a54e75dfe5481263db43126",
-  "install.mjs": "6e6b2b34d6bc6b656fae2c4659dd0e2b52c60b05e0d534655c350c4aef8dc8aa",
-  "ninebix-flight/SKILL.md": "3bf626adcf4d417be3d936633811d47adf648556cfc8e752a55a24f7c19429c5",
+  "README.md": "e4d4fc07c80853e38fc796a133e16240bbaac550dd72ad9b94ccf68f4dd0b959",
+  "director.mjs": "21883d51c3a738b5628651f033c147fbf01c2b4ebbb3f286ec9712b820dd1e6b",
+  "director-review.mjs": "d2dbc0490550236d37db2f1e3e4cf3ee02f28ebf1cdda137fb4dcd7119bc5c58",
+  "final-pack.mjs": "e7316e14f30a3b334b1f7c59a12887b1883eace44f076404c6cb3f8f38f5715b",
+  "studio-glb.mjs": "b19ee97bb8ab6df7b1e0b038296ca1b45055775faba0baa65cf48b51585b4f05",
+  "playtest.mjs": "9f87b30510a537f7f4f64082367641e36b2c889c6d9ba421d7ed03614ec6ff6b",
+  "reference.md": "b963d1a0664cbba21cbdf4b6531fe58c6f6d771d051f4487ee2cbd9846f7124a",
+  "bridge.mjs": "ca4c40b6ab2cb0a02b64c3bd6cadcb2ce47571463edaac063063c86b116de656",
+  "game-standard.mjs": "b1ce7e80de50c35096fb73d29857f778ff6503d57c5c44d4a1657c78cc0a00e1",
+  "install.mjs": "cbd9b688af12ddffd454ddcc0d0233197ff23c60b2109416630a18c6c8c3db43",
+  "ninebix-flight/SKILL.md": "244575f1874963ea2960f6aed4fb40398d9a6a77e28123168ebc38ee0eb9917c",
   "export-mesh.py": "58d13abe7310046d44d049012ae6f340871824249f2212d70883f01893e5f2ed",
-  "pixel-art.py": "1c95fc4553aafb431280ca3c5706b97af3f394858c0ef9c603b12354ebe08fad",
+  "pixel-art.py": "26133f0b26e78aaacfb1b23a9f305be7fff2ddbafc3f6020719869ff48144ffe",
   "mechanism.mjs": "6f69fdd563ee1cb20ba1c302b787f342f5b3d495e5d6c293183dc6f71f49f153"
 }
 
@@ -44,7 +50,7 @@ async function getFiles([commit,...extra]){
 async function main([command,...args]){
   if(command==='fetch')return getFiles(args)
   if(!command||command==='--help'){
-    console.log('jatpop-creator fetch <commit> | install <codex|claude> [--install] | standard | start run.json | jobs [PROJECT_ID] | progress JOB_ID preview.json | complete JOB_ID artifact.json | blender | pack <game.js> <project.json> | skills')
+    console.log('jatpop-creator fetch <commit> | install <codex|claude> [--install] | direct | guide TOPIC | review game.js | finish project.json game.jatpop | handoff game.jatpop [APPROVED_SLUG] | standard | start run.json | jobs [PROJECT_ID] | progress JOB_ID preview.json | complete JOB_ID artifact.json | blender | pack <game.js> <project.json> | skills')
     return
   }
   if(command==='install'){

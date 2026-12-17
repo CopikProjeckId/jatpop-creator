@@ -1,6 +1,6 @@
 {
   "name": "jatpop-creator",
-  "version": "1.4.0",
+  "version": "2.0.0",
   "private": true,
   "license": "UNLICENSED",
   "type": "module",
@@ -17,6 +17,12 @@
   },
   "files": [
     "README.md",
+    "director.mjs",
+    "director-review.mjs",
+    "final-pack.mjs",
+    "studio-glb.mjs",
+    "playtest.mjs",
+    "reference.md",
     "bridge.mjs",
     "game-standard.mjs",
     "install.mjs",

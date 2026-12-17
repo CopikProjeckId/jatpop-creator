@@ -1,15 +1,20 @@
-// Jatpop local connector. No model clients, plugin loaders or execution of submitted code.
+// Jatpop offline creator. Only explicit legacy connection commands use a network.
+import {director,topicGuide} from './director.mjs'
+import {reviewGame} from './director-review.mjs'
+import {finalPack} from './final-pack.mjs'
 import {open,writeFile,lstat,readdir,realpath} from 'node:fs/promises'
 import {basename,dirname,extname,join,resolve} from 'node:path'
 import {randomBytes} from 'node:crypto'
 import {crc32,inflateSync} from 'node:zlib'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
+import {setTimeout as delay} from 'node:timers/promises'
 import {compileFunction} from 'node:vm'
-import {evidence,gameStandard,standardChecks,validPixelAtlas} from './game-standard.mjs'
+import {evidence,gameStandard,performanceReview,standardChecks,validPixelAtlas} from './game-standard.mjs'
 
-const usage=['standard','start run.json','jobs [PROJECT_ID]','skills','preflight game.js [run.json]','check submission.json','progress JOB_ID progress.json','complete JOB_ID artifact.json [--image ID file.png [--atlas ID file.json]]... [--svg-fallback unavailable|generation-failed]','image JOB_ID image.png [concept|assets]','draft legacy.json','pack game.js output.json [visuals.json [--svg-fallback unavailable|generation-failed]]','blender']
+const usage=['ready [ko|en|ja|zh|es|ru]','direct','guide TOPIC','review game.js [observations.json] [previous-report.json]','finish project.json game.jatpop','handoff game.jatpop [APPROVED_SLUG]','standard','start run.json','jobs [PROJECT_ID]','skills','preflight game.js [run.json]','check submission.json','progress JOB_ID progress.json','complete JOB_ID artifact.json [--image ID file.png [--atlas ID file.json]]... [--svg-fallback unavailable|generation-failed]','image JOB_ID image.png [concept|assets]','draft legacy.json','pack game.js output.json [visuals.json [--svg-fallback unavailable|generation-failed]]','blender']
 const stages=['plan','concept','assets','game']
+const transportBytes=4*1024*1024
 const requireValid=(v,msg='Invalid input')=>{if(!v)throw Error(msg)}
 const isObject=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)
 const exact=(v,keys)=>isObject(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k))
@@ -28,6 +33,7 @@ const projectId=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{12,128}$/.test(v)
 const jobId=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{16}$/.test(v)
 function runMetadata(v){
   requireValid(isObject(v))
+  v={mode:v.pixelArt?'2d':'3d',actionHud:false,...v}
   const editing=Object.hasOwn(v,'project')
   const stage=Object.hasOwn(v,'stage')
   const pixel=Object.hasOwn(v,'pixelArt')
@@ -35,7 +41,7 @@ function runMetadata(v){
   requireValid(exact(v,['title','lang','mode','actionHud',...(pixel?['pixelArt']:[]),...(local?['localConcept']:[]),...(editing?['project']:[]),...(stage?['stage']:[])]),
     'Start accepts only title, lang, mode, actionHud and optional pixelArt, localConcept, project and stage')
   requireValid(!local||typeof v.localConcept==='boolean','Expected boolean localConcept')
-  requireValid(!pixel||v.pixelArt===true&&v.mode==='2d','Use pixelArt true only for 2D pixel games')
+  requireValid(!pixel||v.pixelArt===true,'Use pixelArt true to mark pixel art or omit the hint')
   requireValid(typeof v.title==='string'&&v.title.trim()&&[...v.title].length<=80&&
     !/[\p{Cc}\p{Cs}\p{Cf}<>]|(?:https?|file|javascript):|\S+@\S+/iu.test(v.title.normalize('NFKC')),'Expected a short game title')
   requireValid(['ko','en','ja','zh','es','ru'].includes(v.lang)&&['2d','3d'].includes(v.mode)&&typeof v.actionHud==='boolean')
@@ -53,7 +59,7 @@ function assignment(value){
 // Only fixed protocol codes can appear in errors. Never echo server bodies.
 const recoverable=new Set(['refinement_required','progress_required','svg_fallback_required','invalid_svg_fallback','job_completed',
   'job_limit','not_found','invalid_token','invalid_project','invalid_run','invalid_stage','project_changed','game_action_inputs','game_action_state'])
-async function localFile(path,limit){
+export async function localFile(path,limit){
   requireValid(typeof path==='string'&&!/^[/\\]{2}/.test(path)&&!/[?*[\]{}\p{Cc}]/u.test(path)&&
     !path.replace(/^[a-z]:[/\\](?![/\\])/i,'').includes(':'),'Expected one local file, without URLs or wildcards')
   const full=resolve(path)
@@ -72,8 +78,8 @@ async function localFile(path,limit){
     return bytes
   }finally{await file.close()}
 }
-async function source(path){
-  return (await localFile(path,600*1024)).toString('utf8').replace(/^\uFEFF/,'')
+async function source(path,limit=transportBytes){
+  return (await localFile(path,limit)).toString('utf8').replace(/^\uFEFF/,'')
 }
 async function json(path){
   requireValid(extname(path).toLowerCase()==='.json','Expected JSON')
@@ -124,7 +130,7 @@ async function pngBytes(path){
 }
 const visualId=id=>typeof id==='string'&&/^[a-z][a-z0-9_-]{0,31}$/.test(id)
 function visuals(rows,files,stage='assets'){
-  requireValid(Array.isArray(rows)&&rows.length>0&&rows.length<=16,'Expected 1 to 16 visual references')
+  requireValid(Array.isArray(rows)&&(stage==='assets'||rows.length>0&&rows.length<=4),'Expected a visual list or up to four legacy concept references')
   const ids=new Set()
   for(const v of rows){
     requireValid(isObject(v)&&visualId(v.id)&&!ids.has(v.id)&&typeof v.name==='string'&&v.name.trim())
@@ -150,7 +156,7 @@ function visuals(rows,files,stage='assets'){
 }
 function artifact(v,files){
   requireValid(isObject(v)&&stages.includes(v.stage))
-  const fields={plan:['title','pitch','mechanics','leveling','screens','flow','ads',...(Object.hasOwn(v,'idea')?['idea','visualFlow','artDirection','assetPlan','qa']:[])],
+  const fields={plan:['title','pitch',...['mechanics','leveling','screens','flow','ads','idea','visualFlow','artDirection','assetPlan','qa'].filter(k=>Object.hasOwn(v,k))],
     concept:['direction','palette','visuals'],assets:['visuals'],game:['title','description','code']}
   requireValid(exact(v,['stage','reply',...fields[v.stage]]),'Unexpected artifact fields')
   requireValid(Object.entries(v).every(([k,val])=>k==='visuals'||k==='palette'||typeof val==='string'))
@@ -176,7 +182,7 @@ function progress(v,files){
     typeof val==='string'&&[...val].length<=(limits[k]??3000)&&
     !/(?:https?:\/\/|file:\/\/|<\/?[a-z][^>]*>|\b(?:javascript|vbscript):)/iu.test(val.normalize('NFKC'))),
     'Use short user-facing progress text only, without links or markup')
-  requireValid(Number.isInteger(v.codeChars)&&v.codeChars>=0&&v.codeChars<=(v.stage==='game'?64000:0))
+  requireValid(Number.isSafeInteger(v.codeChars)&&v.codeChars>=0&&(v.stage==='game'||v.codeChars===0))
   if(v.visuals.length){
     requireValid(v.stage==='assets'||v.stage==='concept'&&v.visuals.length<=4&&!v.visuals.some(item=>item?.terrain))
     visuals(v.visuals,files,v.stage)
@@ -200,10 +206,9 @@ function legacy(v){
 }
 function fallbackFields(rows,reason){
   const svg=rows?.some(row=>Object.hasOwn(row,'svg'))
-  requireValid(!svg||['unavailable','generation-failed'].includes(reason),
-    'For raster uploads use --image ID file.png (or image JOB_ID image.png). SVG needs --svg-fallback unavailable or --svg-fallback generation-failed.')
+  requireValid(reason===undefined||['unavailable','generation-failed'].includes(reason),'Invalid --svg-fallback')
   requireValid(reason===undefined||svg,'Use --svg-fallback only for concept or asset SVGs')
-  return svg?{svgFallback:reason}:{}
+  return reason?{svgFallback:reason}:{}
 }
 function submissionOptions(cmd,args){
   const files=new Map(),atlases=new Map()
@@ -212,12 +217,12 @@ function submissionOptions(cmd,args){
     const flag=args[i++]
     if(flag==='--image'){
       const id=args[i++],path=args[i++]
-      requireValid(visualId(id)&&!files.has(id)&&files.size<16&&typeof path==='string'&&path&&!path.startsWith('--'),
+      requireValid(visualId(id)&&!files.has(id)&&typeof path==='string'&&path&&!path.startsWith('--'),
         'Expected --image ID file.png once per attached visual')
       files.set(id,path)
     }else if(flag==='--atlas'){
       const id=args[i++],path=args[i++]
-      requireValid(visualId(id)&&!atlases.has(id)&&atlases.size<16&&typeof path==='string'&&path&&!path.startsWith('--'),
+      requireValid(visualId(id)&&!atlases.has(id)&&typeof path==='string'&&path&&!path.startsWith('--'),
         'Expected --atlas ID file.json once per animation PNG')
       atlases.set(id,path)
     }else{
@@ -231,8 +236,8 @@ function submissionOptions(cmd,args){
 // batch before uploading and use those same verified bytes, never re-open files.
 async function attachments(value,files,env){
   const {stage,visuals:rows}=value
-  requireValid(['concept','assets'].includes(stage)&&Array.isArray(rows)&&rows.length<=(stage==='concept'?4:16),
-    'Attach images only to concept (up to 4) or assets (up to 16)')
+  requireValid(['concept','assets'].includes(stage)&&Array.isArray(rows)&&(stage==='assets'||rows.length<=4),
+    'Attach images only to concept (up to 4) or assets')
   const metadata=(text,max,required=true)=>requireValid(typeof text==='string'&&(!required||text.trim())&&
     [...text].length<=max&&!/[\p{Cc}\p{Cs}\u202a-\u202e\u2066-\u2069]/u.test(text.replace(/[\r\n\t]/g,''))&&
     !/<\/?[a-z][^>]*>|\b(?:javascript|vbscript|file):/iu.test(text.normalize('NFKC')),'Invalid image metadata')
@@ -251,9 +256,9 @@ async function attachments(value,files,env){
     if(Object.hasOwn(row,'svg'))requireValid([...row.svg].length<=32000&&/^<svg\b[\s\S]+<\/svg>$/i.test(row.svg.trim())&&
       !/<(?:script|image|foreignObject)\b|\bon\w+\s*=|\bhref\s*=/i.test(row.svg),'Invalid fallback artwork')
   }
-  const pending=[],payload=JSON.stringify(value)
+  const pending=[],payload=JSON.stringify(value),byId=new Map(rows.map(row=>[row.id,row]))
   for(const [id,path] of files){
-    const row=rows.find(v=>v.id===id)
+    const row=byId.get(id)
     requireValid(row,'Each --image ID must match a visual')
     requireValid(!payload.includes(basename(path)),'Remove local file names from submitted text')
     clean([id,path],env)
@@ -261,13 +266,13 @@ async function attachments(value,files,env){
     if(Object.hasOwn(row,'atlas'))requireValid(validPixelAtlas(row.atlas,bytes.readUInt32BE(16),bytes.readUInt32BE(20)),'Invalid animation atlas')
     pending.push({row,bytes})
   }
-  requireValid(Buffer.byteLength(payload)+pending.length*104<=400*1024,'Artwork exceeds 400 KiB')
+  requireValid(Buffer.byteLength(payload)+pending.length*104<=transportBytes,'Artwork metadata exceeds the 4 MiB transport budget')
   return pending
 }
 // Local lint can flag common worker contract violations. It cannot establish
 // safety or playability. Only the private, isolated Studio player runs games.
 function gameSource(code,env){
-  requireValid(code.trim()&&[...code].length<=64000,'Game body must be 1–64000 characters')
+  requireValid(code.trim()&&Buffer.byteLength(code)<=32*1024*1024,'Expected a nonempty game.js within the 32 MiB runtime object budget')
   clean(code,env)
   const flat=code.normalize('NFKC')
   requireValid(!/[\p{Cc}\p{Cs}\u202a-\u202e\u2066-\u2069]/u.test(flat.replace(/[\r\n\t]/g,'')),'Remove hidden control characters from game code')
@@ -290,28 +295,36 @@ const gameHints={
   frame:'Return a (dt,input) frame function.',
   viewport:'Use W and H to lay out both orientations and reflow hit areas on resize.',
   renderer:'Draw via ctx or drawSprite for 2D. Render a Three.js scene and camera or use terrain for 3D.',
-  controls:'Read pointer, keyboard or host controls in the frame function.',
+  controls:'Handle a choice from input.ui.menu or read pointer, keyboard or host controls in the frame function. input.ui.hud is display only.',
+  driving_inputs:'For the racing HUD put // JATPOP driving in the first six lines. Read input.steer and input.keys, return driveHud during the race and omit combat controls.',
   action_inputs:'Only direct movement with combat uses // @controls action on line 3. Read input.stick axes, attack and skill. Remove it for turn or pointer games.',
-  action_state:'Return a top-level actionHud boolean in the first 24 frame fields. Use true only during direct movement and false for menus, turn selection and results.'
+  action_state:'Return a top-level actionHud boolean in the first 24 frame fields. Use true only during direct movement and false for menus, turn selection and results.',
+  host_controls:'Remove canvas-drawn pause, sound, settings, fullscreen or loading controls. The shared player already provides them in its top bar and opening.',
+  canvas_menu:'Menu and button labels are drawn on the canvas. Move them to input.ui.menu, input.ui.tabs, input.ui.panel or input.ui.hud so the shared player renders them.'
 }
-function preflight(code,env,run){
+function preflight(code,env,run,review=[]){
   gameSource(code,env)
   try{compileFunction('"use strict";\n'+code,['canvas','ctx','W','H','images','finish','sound'])}
   catch{throw Error('Invalid game syntax. Supply a strict JavaScript function body without HTML or Markdown fences.')}
-  const checks=standardChecks(code,{mode:run?.mode,action:run?.actionHud,requireActionState:true})
-  const failed=checks.filter(c=>!c.passed).map(c=>c.id)
+  const checks=standardChecks(code,{mode:run?.mode,action:run?.actionHud,requireActionState:true,creative:true,hostUi:true})
+  for(const c of checks)if(!c.passed&&c.advisory)review.push(c.id+': '+(gameHints[c.id]??'Review this design decision during playtesting.'))
+  const failed=checks.filter(c=>!c.passed&&!c.advisory).map(c=>c.id)
   requireValid(!failed.length,'Game checks failed ('+failed.join(', ')+'). '+failed.map(id=>gameHints[id]??'See standard.').join(' '))
 }
-async function gameFile(input,env,run){
+async function gameFile(input,env,run,review){
   requireValid(/\.m?js$/i.test(input),'Expected a JavaScript input')
-  const code=await source(input)
-  preflight(code,env,run)
+  const code=await source(input,32*1024*1024)
+  preflight(code,env,run,review)
   return code
 }
 // Advisory only. Code may recompute layout every frame or delegate a control
 // to the host. Absence of a particular spelling need not be a defect.
 function playtestReview(code,run){
   const src=evidence(code),review=[]
+  review.push('Verify one host opening splash and one set of player controls. Check that the first playable scene appears without an extra loading screen. Keep private previews free of public share and favorite actions.')
+  if(/\.\s*ui\s*\??\.\s*menu\s*(?:\?\.\s*)?\(/.test(src))
+    review.push('Test HTML menu choices by touch and keyboard. Check index 0, disabled actions, rotation, Back and no play input behind panels.')
+  else review.push('Use input.ui.menu, input.ui.tabs, input.ui.panel, input.ui.hud and input.ui.help for every screen control and status. Check for duplicated canvas controls.')
   if(!/\.\s*resized\b/.test(src))review.push('Check that rotation reflows the scene and clears held input without resetting the round.')
   if(!/\.\s*cssWidth\b/.test(src)||!/\.\s*cssHeight\b/.test(src))
     review.push('Measure each menu target at 320x518 and 390x794 CSS px. Allow 48 px per target and 8 px gaps.')
@@ -329,10 +342,10 @@ async function pack([input,file,refs,flag,reason],env){
   requireValid(refs||!/\b(?:images|models)\s*(?:\.|\[)|\bdrawSprite\s*\(/.test(evidence(code)),'Supply the visual reference list')
   const title=Array.from(basename(input,extname(input))).slice(0,80).join('').trim()
   requireValid(title&&!/[\p{Cc}\p{Cs}]/u.test(title))
-  const rows=refs?visuals(await json(refs)):[{id:'bg_meadow',name:'Meadow',width:128,height:128,terrain:{version:1,seed:1,biome:'meadow'}}]
+  const rows=refs?visuals(await json(refs)):[]
   const fallback=fallbackFields(rows,reason)
   const artifacts={assets:{stage:'assets',reply:'Local resources',visuals:rows},game:{stage:'game',title,reply:'Local game',description:'',code}}
-  requireValid(Buffer.byteLength(JSON.stringify(artifacts))<=400*1024,'Project exceeds 400 KiB')
+  requireValid(Buffer.byteLength(JSON.stringify(artifacts))<=transportBytes,'Project exceeds the 4 MiB transport budget')
   const project=randomBytes(18).toString('base64url')
   const records=fallback.svgFallback?[{event:'assets',detail:'SVG '+fallback.svgFallback+' '+
     rows.filter(v=>v.svg).map(v=>v.id).join(','),at:new Date().toISOString()}]:[]
@@ -380,15 +393,42 @@ async function blender(){
   return {installed:false,download:'https://www.blender.org/download/',numpy:{status:'unchecked'},
     guidance:'Blender was not found in the standard locations. Check the installation or get permission to install Blender, then rerun the blender check for NumPy in Blender’s Python.'}
 }
-export async function bridge(args,{env=process.env,fetcher=fetch,output=v=>console.log(JSON.stringify(v))}={}){
+export async function bridge(args,{env=process.env,fetcher=fetch,sleep=delay,output=v=>console.log(JSON.stringify(v))}={}){
   const [cmd,a,b]=args
   if(!cmd||cmd==='--help')return output({usage})
+  if(cmd==='ready'&&args.length<=2){
+    const {ready}=await import('./playtest.mjs')
+    return output(await ready(a))
+  }
+  if(cmd==='direct'&&args.length===1)return output(director)
+  if(cmd==='guide'&&args.length===2)return output(topicGuide(a))
+  if(cmd==='review'&&args.length>=2&&args.length<=4){
+    requireValid(/\.m?js$/i.test(a),'Expected a game source file')
+    const code=await source(a,32*1024*1024)
+    const observations=b?await json(b):undefined
+    const previous=args[3]?await json(args[3]):undefined
+    return output(reviewGame({code,observations,previous}))
+  }
+  if(cmd==='finish'&&args.length===3)
+    return output(await finalPack(a,b,{preflight:code=>preflight(code,env),pngBytes,localFile,clean:v=>clean(v,env)}))
+  if(cmd==='handoff'&&[2,3].includes(args.length)){
+    requireValid(/\.jatpop$/i.test(a)&&(!b||/^[a-zA-Z0-9_-]{10}$/.test(b)),'Expected a package and optional approved game ID')
+    const bytes=await localFile(a,256*1024*1024)
+    requireValid(bytes.length>12&&bytes.subarray(0,8).toString('latin1')==='JATPOP1\n','Invalid game package')
+    const url=site(env.NINEBIX_URL)+'/studio/#upload'+(b?'/'+b:'')
+    return output({url,bytes:bytes.length,uploaded:false,reviewRequested:false,
+      next:'Only on an explicit submission request, open this Studio URL in the creator’s signed-in browser. Select the final package, confirm the title and any previous version. Leave legal and advertising consent to the owner. Report the actual pending receipt.'})
+  }
   if(cmd==='standard'&&args.length===1)return output(gameStandard)
   if(cmd==='preflight'&&[2,3].includes(args.length)){
     const run=args.length===3?runMetadata(clean(await json(b),env)):undefined
-    const code=await gameFile(a,env,run)
+    const review=[]
+    const code=await gameFile(a,env,run,review)
+    review.push(...performanceReview(code))
+    if(run)review.push(...playtestReview(code,run))
+    if(review.length)review.push('After deliberate Play, inspect JSON.parse(window.render_game_to_text()).performance in the Studio preview frame. Return phase "play" during gameplay. Compare firstPaintMs, fps, p95Ms and longFrames in the same busy scene and orientation before and after tuning. Collect at least 10 continuous seconds and 30 paint intervals. Waiting, hidden, paused and manual steps do not count.')
     return output({ok:true,codeChars:[...code].length,executed:false,uploaded:false,
-      ...(run?{review:playtestReview(code,run)}:{})})
+      ...(review.length?{review}:{})})
   }
   if(cmd==='pack'&&[3,4,6].includes(args.length))return output(await pack(args.slice(1),env))
   if(cmd==='blender'&&args.length===1)return output(await blender())
@@ -401,14 +441,22 @@ export async function bridge(args,{env=process.env,fetcher=fetch,output=v=>conso
   const {files,atlases,fallback}=submit?submissionOptions(cmd,args):{}
   const origin=site(env.NINEBIX_URL),token=env.NINEBIX_TOKEN
   requireValid(/^9bx_[a-zA-Z0-9_-]{43}$/.test(token),'Expected NINEBIX_TOKEN')
-  async function request(route,body,stage){
+  async function request(route,body,stage,retries=2){
     const binary=Buffer.isBuffer(body)
+    const payload=body&&!binary?JSON.stringify(clean(body,env)):body
+    requireValid(!payload||Buffer.byteLength(payload)<=transportBytes,'Request exceeds the 4 MiB transport budget')
     const response=await fetcher(origin+'/api/v1/'+route,{redirect:'error',credentials:'omit',signal:AbortSignal.timeout(30000),
       method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':binary?'image/png':'application/json'}:{}),
         ...(stage?{'X-Jatpop-Stage':stage}:{})},
-      ...(body?{body:binary?body:JSON.stringify(clean(body,env))}:{})})
+      ...(body?{body:payload}:{})})
     if(!response.ok){
       const error=(await response.json().catch(()=>null))?.error
+      // Only retry an explicitly refused, content-addressed upload. Never
+      // replay completion, token, payment or other state-changing requests.
+      if(binary&&retries>0&&response.status===429&&['slow_down','image_busy'].includes(error)){
+        await sleep(error==='image_busy'?1250:61000)
+        return request(route,body,stage,retries-1)
+      }
       throw Error('Jatpop HTTP '+response.status+(recoverable.has(error)?' '+error:''))
     }
     return response
@@ -448,6 +496,7 @@ export async function bridge(args,{env=process.env,fetcher=fetch,output=v=>conso
     return output({project:data.project,...assignment(data)})
   }
   let body
+  const review=[]
   if(submit||cmd==='draft'||cmd==='check'){
     const v=await json(job?b:a)
     if(atlases?.size){
@@ -473,7 +522,7 @@ export async function bridge(args,{env=process.env,fetcher=fetch,output=v=>conso
     if(body.artifact?.stage==='game'){
       // "check" remains useful for server feedback on structurally incomplete games.
       if(cmd==='check')gameSource(body.artifact.code,env)
-      else preflight(body.artifact.code,env)
+      else preflight(body.artifact.code,env,undefined,review)
     }
     if(cmd==='complete')Object.assign(body,fallbackFields(v.visuals,fallback))
     // Embedded artwork and previously issued image references must follow
@@ -485,6 +534,10 @@ export async function bridge(args,{env=process.env,fetcher=fetch,output=v=>conso
       for(const {row,bytes} of pending)Object.assign(row,await upload(bytes,v.stage))
     }
   }
+  // Surface locally derived hints only. Never forward diagnostics supplied by
+  // a remote response or include hints in the submitted artifact.
+  if(body?.artifact?.stage==='game')review.push(...performanceReview(body.artifact.code))
+  const advice=review.length?{review}:{}
   const route=job?'jobs/'+a+'/'+cmd:cmd==='draft'?'drafts':cmd==='check'?'skills/check':cmd
   const response=await request(route,body)
   if(cmd==='progress'){
@@ -497,7 +550,7 @@ export async function bridge(args,{env=process.env,fetcher=fetch,output=v=>conso
   if(job){
     const ack=clean(await response.json(),env)
     requireValid(ack?.ok===true,'Invalid completion acknowledgement')
-    const done={ok:true,id:a,...(fallback?{svgFallback:fallback}:{})}
+    const done={ok:true,id:a,...(fallback?{svgFallback:fallback}:{}),...advice}
     if(Object.hasOwn(ack,'next')||Object.hasOwn(ack,'project')){
       const index=stages.indexOf(body.artifact?.stage)
       requireValid(projectId(ack.project)&&index>=0,'Invalid Studio project')
@@ -516,16 +569,16 @@ export async function bridge(args,{env=process.env,fetcher=fetch,output=v=>conso
       .map(({id,project,prompt,lang,stage,conversational,supportsProgress,requireProgress,assets,mode,actionHud,pixelArt,localConcept,refinement,standard})=>
       ({id,...(projectId(project)?{project}:{}),prompt,lang,stage,conversational,supportsProgress,...(requireProgress?{requireProgress:true}:{}),
         ...(['3d','2d'].includes(mode)?{mode,actionHud:actionHud===true}:{}),
-        ...(mode==='2d'&&pixelArt===true?{pixelArt:true}:{}),
+        ...(pixelArt===true?{pixelArt:true}:{}),
         ...(localConcept===true?{localConcept:true}:{}),
         ...(localConcept===true&&['assets','game'].includes(stage)&&['form','motion','done'].includes(refinement)?{refinement}:{}),
         ...(standard?.version===gameStandard.version?{standard:gameStandard}:{}),
         ...(Array.isArray(assets)?{assets:assets.map(({id,width,height,kind,atlas})=>({id,width,height,kind,
-          ...(mode==='2d'&&kind==='image'&&validPixelAtlas(atlas,width,height)?{atlas}:{})}))}:{})}))})
+          ...(kind==='image'&&validPixelAtlas(atlas,width,height)?{atlas}:{})}))}:{})}))})
   }
   if(cmd==='skills')return output({version:data.version,skills:data.skills.map(({id,name})=>({id,name})),capabilities:data.capabilities,
     ...(data.standard?.version===gameStandard.version?{standard:gameStandard}:{})})
-  return output({ok:data.ok,stage:data.stage,checks:data.checks.map(({id,passed})=>({id,passed}))})
+  return output({ok:data.ok,stage:data.stage,checks:data.checks.map(({id,passed,advisory})=>({id,passed,...(advisory===true?{advisory:true}:{})})),...advice})
 }
 if(import.meta.main)bridge(process.argv.slice(2)).catch(error=>{
   console.error(error.name==='Error'&&!error.code?error.message:'Connector failed')

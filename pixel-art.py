@@ -22,6 +22,7 @@ observed size of one pixel in a generated source. Use native only for art that
 already occupies the exact target grid. Existing files are never overwritten.
 """
 import argparse
+from array import array
 from io import BytesIO
 import json
 import os
@@ -96,12 +97,29 @@ def target(width, height):
     return width, height
 
 
+class SheetFrames:
+    """Crop on demand so large native sheets do not retain an image per pose."""
+    def __init__(self, sheet, indices, columns, width, height):
+        self.sheet, self.indices, self.columns = sheet, indices, columns
+        self.width, self.height = width, height
+
+    def __len__(self):
+        return len(self.indices)
+
+    def __getitem__(self, index):
+        row, col = divmod(self.indices[index], self.columns)
+        x, y = col * self.width, row * self.height
+        return self.sheet.crop((x, y, x + self.width, y + self.height))
+
+
 def recover(frames, size, native, pixel_width):
     """Fit one mesh and reuse it for every aligned pose, including blank cells."""
-    require(type(native) is bool and all(f.size == frames[0].size for f in frames),
+    source_size = frames[0].size
+    require(type(native) is bool and (isinstance(frames, SheetFrames)
+            or all(f.size == source_size for f in frames)),
             "All poses need the same canvas size and native must be boolean")
     if native:
-        require(pixel_width is None and (not size or frames[0].size == size),
+        require(pixel_width is None and (not size or source_size == size),
                 "Native pixels require the exact output dimensions and no pixelWidth")
         yield from frames
         return
@@ -109,7 +127,7 @@ def recover(frames, size, native, pixel_width):
     from proper_pixel_art.image import build_cell_map, downsample
     from proper_pixel_art.utils import scale_img
 
-    w, h = frames[0].size
+    w, h = source_size
     require(min(w, h) >= 8 and w*h <= 4_194_304, "Invalid source size for pixel recovery")
     if pixel_width is not None:
         integer(pixel_width, 1, min(w, h), "pixelWidth")
@@ -117,13 +135,13 @@ def recover(frames, size, native, pixel_width):
     if len(frames) > 1:
         # A per-frame color merger would introduce palette flicker.
         cfg.colors.dominant.merge_distance = 0
-    sample = max(frames, key=lambda f: f.convert("L").entropy())
+    best, sample = max(enumerate(frames), key=lambda item: item[1].convert("L").entropy())
     fit = pixelate(sample, config=cfg)
     require(min(fit.image.size) > 1, "No reliable pixel grid. Specify pixelWidth or use native dot art")
     scale = fit.upscale_factor
     cells = None
-    for frame in frames:
-        if frame is sample:
+    for index, frame in enumerate(frames):
+        if index == best:
             result = fit.image
         else:
             if cells is None:
@@ -172,8 +190,9 @@ def build_atlas(path, output, budget):
                "columns", "colors", "clips", "sheet", "sourceColumns", "sourceRows"}
     require(isinstance(spec, dict) and set(spec) <= allowed, "Unexpected source manifest fields")
     clips = spec["clips"]
-    require(isinstance(clips, list) and 1 <= len(clips) <= 32, "Expected 1..32 clips")
+    require(isinstance(clips, list) and clips, "Expected animation clips")
     width, height = target(spec["frameWidth"], spec["frameHeight"])
+    capacity = 1920 * 1080 // (width * height)
     meta = {"version": 1, "frameWidth": width, "frameHeight": height,
             "pivotX": integer(spec["pivotX"], 0, width, "pivotX"),
             "pivotY": integer(spec["pivotY"], 0, height, "pivotY"), "clips": []}
@@ -184,7 +203,7 @@ def build_atlas(path, output, budget):
     else:
         require("sourceColumns" not in spec and "sourceRows" not in spec, "Missing sheet")
     fields = {"name", "fps", "loop"} | ({"start", "count"} if grid else {"frames"})
-    names, sources = set(), []
+    names, sources = set(), array("I") if grid else []
     for clip in clips:
         require(isinstance(clip, dict) and set(clip) == fields, "Invalid clip fields")
         name = clip["name"]
@@ -195,17 +214,17 @@ def build_atlas(path, output, budget):
         integer(clip["fps"], 1, 60, "fps")
         require(type(clip["loop"]) is bool, "Expected a boolean loop")
         if grid:
-            count = integer(clip["count"], 1, 256, "count")
+            count = integer(clip["count"], 1, capacity, "count")
             start = integer(clip["start"], 0, cols * rows - count, "start")
             items = range(start, start + count)
         else:
             items = clip["frames"]
-            require(isinstance(items, list) and 1 <= len(items) <= 256, "Invalid frame list")
+            require(isinstance(items, list) and items, "Invalid frame list")
+        require(len(sources) + len(items) <= capacity, "Animation will not fit in one Studio PNG")
         meta["clips"].append({"name": name, "start": len(sources), "count": len(items),
                               "fps": clip["fps"], "loop": clip["loop"]})
         sources.extend(items)
     total = len(sources)
-    require(total <= 512, "Split large animations into sheets of at most 512 frames")
     # Default to a compact, near-square texture without ever downscaling poses.
     choices = [n for n in range(1, min(1920 // width, total) + 1)
                if (total + n - 1) // n * height <= 1920
@@ -219,8 +238,7 @@ def build_atlas(path, output, budget):
         require(sheet.width % cols == sheet.height % rows == 0, "Uneven source sheet")
         w, h = sheet.width // cols, sheet.height // rows
         require(total * w * h <= 32 * 1024 * 1024, "Too many source pixels")
-        frames = [sheet.crop((i % cols * w, i // cols * h, (i % cols + 1) * w, (i // cols + 1) * h))
-                  for i in sources]
+        frames = SheetFrames(sheet, sources, cols, w, h)
     else:
         frames = [png(local(name, ".png", path.parent), budget) for name in sources]
     atlas = Image.new("RGBA", output_size)
