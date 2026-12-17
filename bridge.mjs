@@ -1,4 +1,4 @@
-// Jatpop local connector. No model clients, plugin loaders or code execution.
+// Jatpop local connector. No model clients, plugin loaders or execution of submitted code.
 import {open,writeFile,lstat,readdir,realpath} from 'node:fs/promises'
 import {basename,dirname,extname,join,resolve} from 'node:path'
 import {randomBytes} from 'node:crypto'
@@ -194,7 +194,7 @@ function legacy(v){
 function fallbackFields(rows,reason){
   const svg=rows?.some(row=>Object.hasOwn(row,'svg'))
   requireValid(!svg||['unavailable','generation-failed'].includes(reason),
-    'Generate art and use --image ID file.png (or image JOB_ID image.png). SVG needs --svg-fallback unavailable or --svg-fallback generation-failed.')
+    'For raster uploads use --image ID file.png (or image JOB_ID image.png). SVG needs --svg-fallback unavailable or --svg-fallback generation-failed.')
   requireValid(reason===undefined||svg,'Use --svg-fallback only for concept or asset SVGs')
   return svg?{svgFallback:reason}:{}
 }
@@ -333,6 +333,16 @@ async function pack([input,file,refs,flag,reason],env){
   await writeFile(file,JSON.stringify(doc)+'\n',{flag:'wx',mode:0o600})
   return {packed:true,uploaded:false,title,...fallback}
 }
+// Only this fixed expression runs in Blender. Never pass project inputs or Python paths.
+const numpyProbe=`import sys
+try:
+    import numpy
+    result = numpy.__version__
+except ModuleNotFoundError as error:
+    result = "missing" if error.name == "numpy" else "import_failed"
+except Exception:
+    result = "import_failed"
+print("JATPOP_NUMPY", sys.version.split()[0], result, flush=True)`
 async function blender(){
   let paths=['/usr/bin/blender','/usr/local/bin/blender','/Applications/Blender.app/Contents/MacOS/Blender']
   if(process.platform==='win32'){
@@ -342,11 +352,26 @@ async function blender(){
   }
   for(const path of paths){
     if(await realpath(path).catch(()=>null)!==path)continue
-    const {stdout}=await promisify(execFile)(path,['--version'],{timeout:15000,cwd:dirname(path),windowsHide:true,
-      env:process.platform==='win32'?{SystemRoot:process.env.SystemRoot}:{}})
-    return {installed:true,version:stdout.match(/^Blender [\d.]+/)?.[0]||'Unknown'}
+    // A failed launch or timeout cannot establish that NumPy is missing. Never echo subprocess logs.
+    const run=(args,timeout)=>promisify(execFile)(path,args,{timeout,maxBuffer:64*1024,cwd:dirname(path),windowsHide:true,shell:false,
+      env:process.platform==='win32'?{SystemRoot:process.env.SystemRoot}:{}}).then(({stdout})=>stdout,()=>'')
+    const version=(await run(['--version'],15000)).match(/^Blender (\d+)\.(\d+)(?:\.\d+)?/)
+    const info={installed:true,version:version?.[0]||'Unknown'}
+    const unchecked={...info,numpy:{status:'unchecked'},
+      guidance:'Open this Blender and run import numpy and numpy.__version__ in its Python Console. Retry the blender check.'}
+    if(!version)return unchecked
+    const flags=['--background','--factory-startup','--disable-autoexec']
+    if(+version[1]>4||+version[1]===4&&+version[2]>=2)flags.push('--offline-mode')
+    const probe=await run([...flags,'--python-exit-code','1','--python-expr',numpyProbe],30000)
+    const match=probe.match(/^JATPOP_NUMPY (\d+\.\d+\.\d+) (missing|import_failed|\d+\.\d+\.\d+[a-zA-Z0-9.+_-]{0,32})$/m)
+    if(!match)return unchecked
+    const [,pythonVersion,result]=match
+    if(result==='missing'||result==='import_failed')return {...info,pythonVersion,numpy:{status:result},
+      guidance:'Check sys.executable and sys.prefix in this Blender’s Python Console. With permission repair that Blender installation and rerun the blender check. Leave system Python unchanged.'}
+    return {...info,pythonVersion,numpy:{status:'ok',version:result}}
   }
-  return {installed:false,download:'https://www.blender.org/download/'}
+  return {installed:false,download:'https://www.blender.org/download/',numpy:{status:'unchecked'},
+    guidance:'Blender was not found in the standard locations. Check the installation or get permission to install Blender, then rerun the blender check for NumPy in Blender’s Python.'}
 }
 export async function bridge(args,{env=process.env,fetcher=fetch,output=v=>console.log(JSON.stringify(v))}={}){
   const [cmd,a,b]=args

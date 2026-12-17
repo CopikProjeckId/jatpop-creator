@@ -4,27 +4,40 @@ export const gameStandard = Object.freeze({
   version:2,defaultMode:'3d',
   display:{directive:'// @size adaptive-hd',landscape:{width:1920,height:1080},portrait:{width:1080,height:1920},
     resize:'Reflow the scene, HUD and hit areas on input.resized. Keep round state on rotation.'},
+  design:{
+    author:'You are the game designer and builder. Honor the creator’s request and review points. Make the remaining creative decisions yourself. Use existing plan fields and local working notes. No visual template, preliminary drawing, concept image or image generator is required.',
+    loop:'In mechanics and flow design the first action, meaningful choices, state changes, immediate feedback, success or failure, recovery and reason to replay. Trace a fresh start through an achievable outcome and retry.',
+    content:'In leveling choose a learning curve and concrete numbers. Design the actual levels, challenges, rewards and variations that fit the game. Test the first, middle and final challenge. For open play define milestones and what changes after each.',
+    operations:'Plan how to extend content, tune balance from playtest results, preserve saves and roll back a bad update. Set an update cadence or a maintenance-only plan that suits this game. Use supported host features only. Planning gives no permission to publish, charge, collect data or start online services.',
+    merge:'In a merge game define what happens at the highest tier. When continued play fits the goal, keep the board and score playable after reaching it. Test another move, full-board loss and retry. Respect explicit endings.',
+    freeForAll:'For an individual free-for-all support starts with 2, 3 or 4 players, maximum 4. Resolve each player’s rank and ties. Keep dedicated 1v1 duels at two and preserve team rules. Use only supported local or explicitly requested host modes.',
+    defense:'For slot-based defense design 16–50 irregularly placed build slots around the routes. Vary reach and trade-offs. Check route clearance, distinct hit areas and usability in both orientations.'
+  },
   graphics:{
-    '3d':{directive:'// @three',engine:'Three.js r180',assets:'Local Blender, GPU when available. Save .blend and export .glb for authored models.',
+    '3d':{directive:'// @three',engine:'Three.js r180',assets:'Build actual models using your chosen methods, including procedural geometry. For local Blender work use GPU when available and keep the .blend source and .glb export.',
       view:'Use real geometry, lights and camera. 2.5D is a camera view of the 3D scene.'},
     '2d':{directive:'// @2d',engine:'Canvas 2D',when:'Explicitly requested 2D only. Phaser 3 is standalone only, not available in the Studio worker.'},
-    headers:'Size first, mode second, optional // @controls action third. Use // @models for supplied Studio models only.'
+    headers:'Size first, mode second, optional // @controls action third. Use // @models for supplied Studio models only.',
+    blender:'When setting up Blender run the bridge blender check. Verify NumPy import and version inside Blender’s bundled Python. If missing, check the embedded Python path, get permission to repair that installation and retest. Keep system Python unchanged. Verify actual model export and GPU separately.'
   },
   art:{
-    localConcept:'Default for new runs. Keep concept art, source frames and 3D studies on the device. Stream text and normalized scene placements with empty visuals. Finish local game preflight and isolated offline layout checks before uploading runtime assets once on assets completion. Play only in private Studio QA.',
+    localConcept:'Default for new runs. Go from plan to assets to game. The flag skips the concept job. Keep working files on the device. Stream text and normalized scene placements with empty visuals. Finish local game preflight and isolated offline layout checks before uploading runtime assets once on assets completion. Play only in private Studio QA.',
     pixelArt:{
       when:'For 2D pixel art or dot sprites set mode 2d and pixelArt true. Leave pixelArt absent for ordinary 2D, 2.5D, 3D and voxel worlds.',
-      prepare:'Run uv run --script scripts/pixel-art.py locally on generated pixel-style PNGs. Proper Pixel Art corrects the pixel grid by default. Use native only for exact pixel grids. Keep the same palette, canvas, ground line and pivot across poses.',
+      prepare:'Create your own pixel assets. For optional grid cleanup run uv run --script scripts/pixel-art.py locally on pixel-style PNGs. Proper Pixel Art corrects the pixel grid by default. Use native only for exact pixel grids. Keep the same canvas, ground line and pivot across poses.',
       atlas:'Group animation clips for one subject in one RGBA8 PNG using the atlas command. On assets completion send --image ID name.png --atlas ID name.json. Exclude local paths and source frames.',
       playback:'Use drawSprite(id,clip,elapsedSeconds,x,y,scale,flipX=false) with an integer scale and pixel pivot. Test loops, final frames, pose changes and both layouts. Keep the HUD separate.'
     },
-    images:'Image-capable agents must generate PNG concept studies and actual in-game image assets. Keep lettering and controls editable outside the art.',
-    generation:'Use your own authorized image-generation tool directly. Inspect the generated artwork and attach it to the assigned stage. Never ask the player to register artwork or run an extra tool. Use the final IDs in the playable scene.',
-    svg:'Diagrams and annotation overlays. For image art only, record affected IDs and a fallback reason of unavailable or generation-failed.',
+    images:'Choose the style, palette, materials, subjects and production tools for the game. Create the actual playable assets yourself. Keep lettering and controls editable. Use PNG for raster uploads.',
+    generation:'Model, draw, program or use optional authorized tools. Inspect the final assets in the playable scene. Handle registration yourself using real asset IDs. Keep private inputs out of tools and submissions.',
+    svg:'Use SVG freely for local work. For Studio SVG visual submissions supply the applicable fallback reason of unavailable or generation-failed.',
     views:['front','back','left','right','top','bottom'],
-    reference:'Generate six orthographic images per main 3D subject from one chosen design. Lock pose, scale, landmarks and materials. Rotate the camera only.',
-    drawings:'Align plans, elevations, sections and detail views on shared axes, origin, units and scale. Dimension parts, joins, tolerances, pivots, movement and material boundaries.',
-    validation:'Overlay Blender orthographic renders on the references. Check silhouette, joints, clearances and readability in the gameplay camera.'
+    reference:'Design and inspect the main 3D subjects from six orthographic views at a common scale. Use the actual geometry, coordinates or model projections. Separate image files are optional.',
+    drawings:'Design with CAD precision in a form you choose, including numeric specifications or model code. Align plans, elevations, sections and details on shared axes, origin, units and scale. Give overall and part dimensions, thickness, materials, tolerances, assembly order, attachment points, pivots, travel and collision bounds as applicable.',
+    transformation:'For a transforming model account for the same physical parts in every state. Give each part an ID, parent, volume, stowed and deployed transforms, pivot, axis, travel limits and clearances. Fit the folded assembly inside the closed shell. Sequence unlocking, clearance, extension and locking. For example, a die robot starts fully enclosed by six pipped faces. Reuse those panels and the folded robot throughout.',
+    runtime:'For transformations build the parent hierarchy once. Drive local joint angles and offsets from a shared phase clock in dependency order. Preserve part dimensions and update world transforms and colliders together. Never swap models, hide parts or scale them away to bypass a mechanical transition.',
+    validation:'Check assembly, joints, silhouette, grounding and readability in the gameplay camera. For transformations keep local closed and deployed snapshots and a per-part checklist. Test swept volumes for collisions throughout travel including intermediate poses, shell gaps, joint limits, endpoint alignment and reverse travel where supported.',
+    mechanism:'Optional offline check for transforming rigid parts: node scripts/mechanism.mjs design.json (omit scripts/ in the unpacked kit). Box samples can flag collisions. Verify actual mesh clearance separately. Keep the file local.'
   },
   controls:{action:'// @controls action',move:'WASD/arrows or lower left touch stick',attack:'J/Space or lower right touch attack',skill:'K or touch skill above attack',
     rule:'Default actionHud to false. Use the action header only for continuous player-controlled movement with combat. Describe movement and attacks in mechanics. Dice, cards, board games, turn-based choices, automatic movement and stationary actions keep their own controls. A genre, menu shortcut or mention of a joystick cannot enable this HUD.',
@@ -40,10 +53,10 @@ export const gameStandard = Object.freeze({
     typography:{
       koreanTitle:'NinebixJua,NinebixRound,system-ui,sans-serif',ui:'NinebixRound,NinebixJua,system-ui,sans-serif',
       weight:800,title:34,button:18,body:16,
-      rule:'Use bundled fonts for editable text. Give the title a distinctive silhouette and one scene accent. Keep labels and changing HUD numbers crisp on a contrasting surface. Measure and wrap long names and translations within their bounds.'
+      rule:'Keep text editable. Choose typography that suits the game within the supported fonts. Keep labels and changing HUD numbers crisp on a contrasting surface. Measure and wrap long names and translations within their bounds.'
     },
-    entry:'Show a recognizable scene, title, one-line goal and a prominent Start button. Put secondary menus below it with short labels, real destinations and Back. Keep a clear playfield between top status and lower controls. Preserve requested starts and gestures.',
-    progression:'By default design an optional upgrade and a small shop funded by gameplay. Give starting balance, earn rate, price, before/after benefit and cap. Use cosmetics for pure skill games. Respect opt-outs. Show balance, owned, maximum and insufficient states. Spend once per deliberate choice. Keep the first goal, ending and retry reachable without spending or ads.',
+    entry:'Make the goal and first action obvious. Preserve requested starts and gestures. Give controls clear labels, real destinations and Back where needed. Keep the playfield clear and show immediate feedback for accepted and rejected actions.',
+    progression:'Choose progression to suit the game. A shop and upgrades are optional. If used, give starting balance, earn rate, price, before/after benefit and cap. Show balance, owned, maximum and insufficient states. Spend once per deliberate choice. Keep the first goal, ending and retry reachable without spending or ads.',
     joystick:{
       anchor:'bottom-left',landscape:{widthPercent:34,heightPercent:43},portrait:{widthPercent:50,heightPercent:32},
       behavior:'In touch action mode, the first contact anywhere in the movement zone is the neutral center. Drag relative to that origin with a dead zone and bounded output. Track one movement pointer independently of attack and skill. Clear on release, cancel, lost capture, pause, blur, resize or mode change. Keep menus and other gestures outside this input layer.'
@@ -53,11 +66,11 @@ export const gameStandard = Object.freeze({
       device:['desktop','mobile'],surface:['web','app'],controlMode:['keyboard','touch'],
       defaults:{desktop:'keyboard',mobile:'touch'},
       rule:'Use the runtime host for device, surface and input mode. Width changes grid density only. Preserve explicit hybrid mode switches across rotations. Require confirmed host support for app-only features.',
-      keyboard:'Desktop uses keyboard by default even in narrow windows. RPG lobbies use bottom tabs with mouse and number shortcuts. In combat use a bottom shortcut hotbar with key labels. No virtual joystick in keyboard mode. For direct combat use WASD/arrows to move, J/Space to attack and K for skill.',
+      keyboard:'Desktop uses keyboard by default even in narrow windows. RPG lobbies use bottom tabs with mouse and number shortcuts. Only during direct movement with combat use a bottom shortcut hotbar with key labels. No virtual joystick in keyboard mode. For direct combat use WASD/arrows to move, J/Space to attack and K for skill.',
       touch:'Mobile uses touch by default even in landscape. Use bottom tabs for multi-section menus. Only for direct movement and combat, clear the tabs for a lower left joystick and right attack and skill buttons. Preserve other genres’ gestures.'
     },
     navigation:{minTabs:3,maxTabs:5,rule:'For multi-section lobbies use equal fixed bottom tabs on both mobile and desktop. Keep icon, label, order and active state consistent. Open details in a bottom sheet above the tabs. Keep primary actions visible and scroll only long content. Use mouse and number hotkeys on desktop. Hide tabs in combat. Respect safe areas and genre controls.'},
-    icon:{size:24,rule:'Give each control one simple, recognizable monochrome glyph. Match stroke and keyline, reserve one muted accent for selection. Pair with a short label or accessible name. No photos, emoji or painted buttons.'},
+    icon:{size:24,rule:'Make each control recognizable at gameplay size. Pair it with a short label or accessible name. Distinguish pressed, selected, disabled and focused states even without color or sound.'},
     dialog:'Align title, scrollable body and fixed actions to the same grid. Keep the close button reachable, block input behind the modal and return focus to the opener.',
     motion:{minMs:160,maxMs:220,rule:'Ease panel transitions without delaying input. Skip decorative motion in reduced motion mode.'},
     combat:{outgoing:'hit',incoming:'damage',rule:'In combat distinguish a crisp confirmed hit from a lower damage cue. Trigger once per resolved contact, never on press or per frame. Limit overlap, respect mute and show distinct visual cues.'},
@@ -69,10 +82,10 @@ export const gameStandard = Object.freeze({
     },
     checks:{
       plan:'Specify both layouts, component bounds, selected, pressed, disabled and focus states, transitions and event-to-SFX mapping. Reserve clear space for host reward offers at the lobby, safe breaks and results. Preserve authored placements.',
-      concept:'Check both compositions with editable UI overlays. Reserve clear space for labels, lists, controls and dialogs outside the focal action.',
+      concept:'Only when a concept job is assigned, check both compositions with editable UI overlays. Reserve clear space for labels, lists, controls and dialogs outside the focal action.',
       assets:'Keep every control glyph and state independent of scene art and text. Inspect silhouettes at final size and record separate combat cues when applicable.',
       game:'Rebuild shared draw and hit rectangles on resize. Keep selection and progress. In Studio use W/input.cssWidth and H/input.cssHeight to scale CSS to logical coordinates on input.resized. If missing or zero, assume 291x518 portrait or 518x291 landscape and verify on device. Honor input.reducedMotion. Leave missing reward placements to the host. Never duplicate buttons, autoplay ads or cover input. Report inCombat through active threats and recovery. Call finish(score, won) once per result.',
-      qa:'Test a narrow desktop window, a landscape phone and hybrid mode changes. Rotate with an open menu, try long labels, keyboard and touch. Verify no clipping or overlap. Trace Start, Back, first affordable upgrade, insufficient balance, held input, cap and replay. Decline a host reward and verify free play continues. Compare rapid hits and damage with audio on and muted. Verify client-only gameplay by default, including AI and shared-device play. Launch and retry must not open rooms, matchmaking, chat or sockets. Test requested online play separately on a supported host after player opt-in. Report untested paths.'
+      qa:'Test a narrow desktop window, a landscape phone and hybrid mode changes. Rotate with an open menu, try long labels, keyboard and touch. Verify no clipping or overlap. Trace first action, held input and replay. If applicable test Back, first affordable upgrade, insufficient balance and cap. Decline a host reward when offered and verify free play continues. Compare rapid hits and damage with audio on and muted when relevant. Verify client-only gameplay by default, including AI and shared-device play. Launch and retry must not open rooms, matchmaking, chat or sockets. Test requested online play separately on a supported host after player opt-in. Report untested paths.'
     }
   },
   online:{
@@ -96,20 +109,26 @@ export const gameStandard = Object.freeze({
     read:'When available, validate and restore data once. Null means new. Preserve read-only progress and allow guest play. The host automatically handles per-game cloud limits and device-only saves.',
     write:'When writable, checkpoint(data) accepts a JSON object up to 16 KiB after meaningful changes. Check status for confirmation. Never store credentials, personal data, Pop or verified rewards.'
   },
-  workflow:['plan','asset inventory','HTML screens in both orientations','concept','assets','game','playable QA','private review'],
+  workflow:['plan','asset inventory','assets','game','offline preflight and layout checks in both orientations','playable QA','private review'],
   qa:['portrait','landscape','rotate mid-round','input and feedback','goal, outcome and replay'],
   verification:'Preflight is a non-executing structural check. Before uploading runtime files, inspect isolated offline layouts on desktop and mobile, each at 1920x1080 and 1080x1920. Never auto-run untrusted code. Actual play requires a deliberate Play action in private Studio. Check inputs, title, play, pause, rotation, results and retry. Keep evidence local and report untested cases.'
 })
 
-// The public contract and each stage's authoring instructions share the
-// same values. The image generator receives artwork directions separately.
+// Keep the offline contract and the matching stage instructions in sync.
 export function interfaceGuide(stage){
   const {grid:g,platform,navigation:n,icon,dialog,motion,combat,checks,joystick,monsters}=gameStandard.interface
   if(typeof stage!=='string'||!Object.hasOwn(checks,stage))return ''
   const rules=[checks[stage]]
+  const {design,art}=gameStandard
+  if(stage==='plan')rules.push(...Object.values(design))
+  if(stage==='game'||stage==='qa')rules.push(design.merge,design.freeForAll,design.defense)
+  if(stage==='assets')rules.push(art.images,art.generation,art.reference,art.drawings)
+  if(stage!=='concept')rules.push(art.transformation)
+  if(stage==='game')rules.push(art.runtime)
+  if(stage==='assets'||stage==='qa')rules.push(art.validation)
   if(stage!=='assets'){
     const {typography:t,entry,progression}=gameStandard.interface
-    rules.push(`Use ${t.ui} at weight ${t.weight}, ${t.koreanTitle} for Korean titles. Default CSS px: title ${t.title}, main button ${t.button}, body and HUD ${t.body}. ${t.rule}`,entry)
+    rules.push(`Typography defaults: ${t.ui} at weight ${t.weight}, ${t.koreanTitle} for Korean titles. Default CSS px: title ${t.title}, main button ${t.button}, body and HUD ${t.body}. ${t.rule}`,entry)
     if(stage!=='concept')rules.push(progression)
     rules.push(`Use a grid in ${g.unit} with ${g.base} base, ${g.fine} fine, ${g.columns} columns below ${g.wideMin} usable width and ${g.wideColumns} from there. Align every menu, button and popup. Minimum touch ${g.minTouch}x${g.minTouch}, gap ${g.gap}.`,
       gameStandard.controls.rule,platform.rule,platform.keyboard,platform.touch,gameStandard.interface.safeArea,
@@ -162,7 +181,9 @@ export function requestsActionHud(plan){
   if(/(?:직접|자유롭게|연속으로|실시간으로)\s*(?:이동|움직|조종)|(?:자유|연속|8방향)\s*이동|이동하면서|이동하며|이동키|\b(?:free movement|continuous movement|direct(?:ly)? move|(?:move|steer|control) (?:your|the) (?:player|hero|character|avatar))\b|自由に移動|自由移动|movimiento libre|свободное движение/iu.test(player))return true
   if(/(?:wasd|방향키)(?:으로|로)?\s*(?:이동|움직)|\b(?:wasd|arrow keys) (?:to )?(?:move|movement|steer)\b|\b(?:move|steer) (?:with|using) (?:the )?(?:wasd|arrow keys)\b/iu.test(player))return true
   if(/(?:조이스틱|이동\s*패드)(?:으로|로)?\s*(?:이동|조향|조종|움직)|\b(?:move|steer) (?:with |using )(?:the |a )?(?:virtual )?(?:joystick|stick)|(?:joystick|virtual stick) movement\b|(?:ジョイスティック|仮想スティック)で移動|摇杆移动|mover con (?:la )?palanca|джойстик для движения/iu.test(player))return true
-  if(/방치형|농장|농사|\b(?:idle|farm(?:ing)?)\b/iu.test([plan.pitch,plan.idea,controls].join('\n')))return false
+  // Generic "move and attack" text can describe a puzzle piece. A hybrid
+  // game with actual avatar controls can still qualify via the checks above.
+  if(/방치형|농장|농사|퍼즐|パズル|拼图|益智|головолом|\b(?:idle|farm(?:ing)?|puzzles?|rompecabezas)\b/iu.test([plan.pitch,plan.idea,controls].join('\n')))return false
   return /이동(?:하고|과|하며|하면서|·|,)\s*(?:공격|스킬|전투)|\bmove and (?:attack|fight)\b/iu.test(player)
 }
 

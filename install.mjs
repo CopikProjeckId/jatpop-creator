@@ -15,7 +15,8 @@ export async function install(args,home=homedir()){
   const standard=join(import.meta.dirname,'game-standard.mjs')
   const exporter=join(import.meta.dirname,'export-mesh.py')
   const pixel=join(import.meta.dirname,'pixel-art.py')
-  await Promise.all([access(skill),access(bridge),access(standard),access(exporter),access(pixel)])
+  const mechanism=join(import.meta.dirname,'mechanism.mjs')
+  await Promise.all([access(skill),access(bridge),access(standard),access(exporter),access(pixel),access(mechanism)])
   const exists=await lstat(target).then(()=>true,e=>{if(e.code!=='ENOENT')throw e;return false})
   if(!flag)return {agent,target,exists,installed:false}
   if(exists)throw Error('A skill already exists at '+target+'. No files were changed.')
@@ -25,6 +26,7 @@ export async function install(args,home=homedir()){
   await copyFile(standard,join(target,'scripts','game-standard.mjs'),constants.COPYFILE_EXCL)
   await copyFile(exporter,join(target,'scripts','export-mesh.py'),constants.COPYFILE_EXCL)
   await copyFile(pixel,join(target,'scripts','pixel-art.py'),constants.COPYFILE_EXCL)
+  await copyFile(mechanism,join(target,'scripts','mechanism.mjs'),constants.COPYFILE_EXCL)
   await copyFile(bridge,join(target,'scripts','bridge.mjs'),constants.COPYFILE_EXCL)
   await copyFile(skill,join(target,'SKILL.md'),constants.COPYFILE_EXCL)
   return {agent,target,installed:true}

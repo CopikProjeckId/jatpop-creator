@@ -1,6 +1,6 @@
 {
   "name": "jatpop-creator",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "private": true,
   "license": "UNLICENSED",
   "type": "module",
@@ -23,6 +23,7 @@
     "ninebix-flight/SKILL.md",
     "export-mesh.py",
     "pixel-art.py",
+    "mechanism.mjs",
     "jatpop.mjs",
     "SETUP.md"
   ]

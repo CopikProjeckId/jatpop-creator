@@ -8,9 +8,9 @@ Use the 40 lowercase hexadecimal characters after the @ in the supplied CDN link
 
 Verify the SHA-256 of jatpop.mjs before running it. Stop on a mismatch.
 
-`1b9109748c650998d6ae8f3064c69877a741d08356d24ad42c1ac517b6dd244b`
+`8c1216812803f9a229e08b0b3f8f622e263635cebb19bca8e76b4efe0ac107d8`
 
-Review the file and run `node jatpop.mjs fetch COMMIT`, replacing COMMIT with that exact value. This verifies all seven file hashes before writing them into a new directory. It does not install a skill or run downloaded code. If a matching Git checkout or local npm package is already available, use its root instead.
+Review the file and run `node jatpop.mjs fetch COMMIT`, replacing COMMIT with that exact value. This verifies all file hashes before writing them into a new directory. It does not install a skill or run downloaded code. If a matching Git checkout or local npm package is already available, use its root instead.
 
 ## 2. Choose the requested integration
 
@@ -23,7 +23,13 @@ From the verified directory run `node bridge.mjs standard` to check the local co
 
 For the first two options, show the destination before writing a persistent skill. With approval append `--install` to the preview command. If an existing skill is present, preserve it. Use this verified kit directly for the current session, including its ninebix-flight/SKILL.md and bridge.mjs. Do not fall back to an older queue-only connector. Verify `node bridge.mjs --help` in the kit or `node scripts/bridge.mjs --help` from the new skill folder. Check for `start run.json` and report readiness in the user's language.
 
-## 3. Connect once and keep the game request in this agent
+## 3. Check Blender when setting it up for 3D work
+
+Run `node bridge.mjs blender` from the verified kit or `node scripts/bridge.mjs blender` from the installed skill. Repeat after installing, updating or repairing Blender. Record Blender and Python versions, numpy.status and numpy.version. The probe imports NumPy in Blender's own Python. If the result is missing, import_failed or unchecked, display guidance and check `import sys`, `sys.executable`, `sys.prefix`, `import numpy` and `numpy.__version__` in the exact Blender used for export. If needed, obtain approval before installing or repairing [Blender](https://www.blender.org/download/). Leave global Python unchanged. Retest before relying on NumPy. Verify actual mesh export and GPU rendering separately.
+
+## 4. Connect once and keep the game request in this agent
+
+Design the game yourself, including controls, concrete progression, balance, recovery, updates and save compatibility. Follow the shared layout and component rules. Start with dimensions, sections and assembly notes. Skip preliminary concept illustrations unless requested. For folding assemblies account for space occupied by every part from the requested initial state through deployment. Check parent joints, pivots, limits, collision clearance and reverse travel. Keep design.json local and run `node mechanism.mjs design.json` for a sampled box check plus a local check of actual mesh motion. See README.md for the schema.
 
 Use NINEBIX_TOKEN only from the agent's secure environment. If missing, point the owner to Studio's AI connection and the agent's secret settings. Never print the token, put it in the prompt or use a placeholder credential. Installation alone does not authorize creation, uploads, publication or billing.
 
