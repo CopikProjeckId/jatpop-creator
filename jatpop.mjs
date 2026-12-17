@@ -5,11 +5,11 @@ import {mkdir,writeFile} from 'node:fs/promises'
 import {resolve} from 'node:path'
 
 const files={
-  "README.md": "ee3558a0d25fd8bdb8cc54cc80d26ce987582190a604d8db95d31f83f5c3ddd4",
-  "bridge.mjs": "e6843eae0835510ba7a908c1a1d0fb13981345525fdffce6664be1344bf7d867",
-  "game-standard.mjs": "6e729d74fff87f50f7195dcc2ff1caa4e4fa8d8ae14a99ca3beace2974cbe3ff",
+  "README.md": "49aab6cde943f7ad462ccdcc64db3548902a883f10e8a3a1f18de39f7b01437c",
+  "bridge.mjs": "a24a2dbfd670bdf68a0fbd293e49a1803ee0c211e06a5720693049c995430bd5",
+  "game-standard.mjs": "dfed0c69e0530e927dd96600e7efd8f01d51f421b2d1735494c6135b4a18a1b9",
   "install.mjs": "58f87b91dc792a0f32c0b6507d45a7b2a5a55e950c9692bb00c69ae7e093efbb",
-  "ninebix-flight/SKILL.md": "788ef742bb51778af644e87175e9d9e7082304d14ed46c02a811e45f96696f24",
+  "ninebix-flight/SKILL.md": "3926c2d67fbaaf2ff13435076bf17a42d23ee481071d3596b176bc5dab50e29e",
   "export-mesh.py": "58d13abe7310046d44d049012ae6f340871824249f2212d70883f01893e5f2ed",
   "pixel-art.py": "1c95fc4553aafb431280ca3c5706b97af3f394858c0ef9c603b12354ebe08fad"
 }

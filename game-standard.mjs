@@ -11,7 +11,7 @@ export const gameStandard = Object.freeze({
     headers:'Size first, mode second, optional // @controls action third. Use // @models for supplied Studio models only.'
   },
   art:{
-    localConcept:'Default for new runs. Keep concept art, source frames and 3D studies on the device. Stream text and normalized scene placements with empty visuals. Finish local game preflight before uploading runtime assets once on assets completion. Play only in private Studio QA.',
+    localConcept:'Default for new runs. Keep concept art, source frames and 3D studies on the device. Stream text and normalized scene placements with empty visuals. Finish local game preflight and isolated offline layout checks before uploading runtime assets once on assets completion. Play only in private Studio QA.',
     pixelArt:{
       when:'For 2D pixel art or dot sprites set mode 2d and pixelArt true. Leave pixelArt absent for ordinary 2D, 2.5D, 3D and voxel worlds.',
       prepare:'Run uv run --script scripts/pixel-art.py locally on generated pixel-style PNGs. Proper Pixel Art corrects the pixel grid by default. Use native only for exact pixel grids. Keep the same palette, canvas, ground line and pivot across poses.',
@@ -27,6 +27,8 @@ export const gameStandard = Object.freeze({
     validation:'Overlay Blender orthographic renders on the references. Check silhouette, joints, clearances and readability in the gameplay camera.'
   },
   controls:{action:'// @controls action',move:'WASD/arrows or lower left touch stick',attack:'J/Space or lower right touch attack',skill:'K or touch skill above attack',
+    rule:'Default actionHud to false. Use the action header only for continuous player-controlled movement with combat. Describe movement and attacks in mechanics. Dice, cards, board games, turn-based choices, automatic movement and stationary actions keep their own controls. A genre, menu shortcut or mention of a joystick cannot enable this HUD.',
+    visibility:'For action games return a boolean actionHud among the first 24 status fields on every frame. Set it true only while the player can move directly. Set it false on the title screen, in menus, dialogs, pause, turn selection and results. Keep the entire playfield available for their own inputs.',
     inputs:['input.stick','input.attackPressed','input.skillPressed'],other:'Use the genre’s native touch, pointer and keyboard inputs.',
     camera:'Automatic zoom, shake and camera effects off until enabled in settings.'},
   audio:{
@@ -96,7 +98,7 @@ export const gameStandard = Object.freeze({
   },
   workflow:['plan','asset inventory','HTML screens in both orientations','concept','assets','game','playable QA','private review'],
   qa:['portrait','landscape','rotate mid-round','input and feedback','goal, outcome and replay'],
-  verification:'Structural checks only. Verify both layouts and gameplay in a player.'
+  verification:'Preflight is a non-executing structural check. Before uploading runtime files, inspect isolated offline layouts on desktop and mobile, each at 1920x1080 and 1080x1920. Never auto-run untrusted code. Actual play requires a deliberate Play action in private Studio. Check inputs, title, play, pause, rotation, results and retry. Keep evidence local and report untested cases.'
 })
 
 // The public contract and each stage's authoring instructions share the
@@ -110,7 +112,7 @@ export function interfaceGuide(stage){
     rules.push(`Use ${t.ui} at weight ${t.weight}, ${t.koreanTitle} for Korean titles. Default CSS px: title ${t.title}, main button ${t.button}, body and HUD ${t.body}. ${t.rule}`,entry)
     if(stage!=='concept')rules.push(progression)
     rules.push(`Use a grid in ${g.unit} with ${g.base} base, ${g.fine} fine, ${g.columns} columns below ${g.wideMin} usable width and ${g.wideColumns} from there. Align every menu, button and popup. Minimum touch ${g.minTouch}x${g.minTouch}, gap ${g.gap}.`,
-      platform.rule,platform.keyboard,platform.touch,gameStandard.interface.safeArea,
+      gameStandard.controls.rule,platform.rule,platform.keyboard,platform.touch,gameStandard.interface.safeArea,
       `Floating stick zone at ${joystick.anchor} of the usable playfield: landscape ${joystick.landscape.widthPercent}% x ${joystick.landscape.heightPercent}%, portrait ${joystick.portrait.widthPercent}% x ${joystick.portrait.heightPercent}%. ${joystick.behavior} In Studio the host supplies this layer for action games.`,
       `Use ${n.minTabs}-${n.maxTabs} tabs where needed. ${n.rule}`,dialog)
   }
@@ -119,6 +121,7 @@ export function interfaceGuide(stage){
   if(stage!=='concept')rules.push(gameStandard.audio.rule)
   if(stage==='game')rules.push(gameStandard.audio.compose)
   if(stage==='game'||stage==='qa')rules.push(monsters.audio,'Allowed monster cues: '+monsters.events.join(', ')+'.',monsters.qa)
+  if(stage==='game'||stage==='qa')rules.push(gameStandard.controls.visibility)
   if(stage!=='concept'){
     if(stage!=='assets')rules.push(`Use ${motion.minMs}-${motion.maxMs} ms transitions. ${motion.rule}`)
     rules.push(combat.rule)
@@ -127,6 +130,40 @@ export function interfaceGuide(stage){
     `Read input.device (${platform.device.join('/')}), input.surface (${platform.surface.join('/')}) and input.controlMode (${platform.controlMode.join('/')}). Follow the current control mode. Only for direct action reserve the Studio host controls without drawing them twice.`,
     `In Studio combat use sound.hit('${combat.outgoing}',x,y) for dealt hits and sound.hit('${combat.incoming}',x,y) for damage taken. The host plays one contact per paint. Avoid duplicate tones.`)
   return rules.join(' ')
+}
+
+// A misplaced header or boilerplate joystick diagram must never override
+// an explicit opt-out or a game built around discrete, stationary choices.
+export function excludesActionHud(plan){
+  if(!plan||plan.spec)return true
+  const controls=[plan.mechanics,plan.screens].filter(Boolean).join('\n')
+  const rules=[controls,plan.idea,plan.pitch,plan.title].filter(Boolean).join('\n')
+  if(/(?:조이스틱|이동\s*패드)(?:\s*[·,/및]\s*(?:공격|스킬|액션|이동)(?:존|\s*버튼|\s*영역)?)*\s*[은는을를이가]?\s*[:：]?\s*(?:없|제외|미사용|제거|사용\s*(?:안|않|하지\s*않)|필요\s*없|빼|대신|말고|불필요|금지|[x×](?!\w))/iu.test(rules))return true
+  if(/\b(?:no|without|disable|remove|instead of)[ -]+(?:(?:a|the) )?(?:virtual )?(?:joystick|stick)\b|ジョイスティックなし|无摇杆|sin joystick|без джойстика/iu.test(rules))return true
+  // Discrete turns and pieces can move or attack without a controllable avatar.
+  if(/주사위|다이스|할리갈리|턴\s*제|덱\s*빌딩|카드\s*(?:게임|배틀|대전|대결|전투)|체스|오목|바둑|장기판|보드\s*게임|비주얼\s*노벨/iu.test(rules)||
+    /\b(?:dice|yahtzee|tcg|ccg|deck[ -]?build(?:er|ing)|card (?:game|battler|battle|duel)|turn[ -]?based|chess|board game|visual novel)\b/iu.test(rules)||
+    /サイコロ|さいころ|ダイス|ターン制|カードゲーム|チェス|囲碁|骰子|回合制|卡牌游戏|棋盘|象棋|\bdados?\b|por turnos|juego de cartas|ajedrez|игральн\p{L}* кост|кубик|пошагов|карточн\p{L}* игр|шахмат/iu.test(rules))return true
+  if(/(?:자동|강제)\s*이동|이동(?:은|이)?\s*(?:자동|없|불가|하지\s*않)|제자리|고정된?\s*위치|\b(?:stationary|stand still|in place|auto(?:matic)?[ -]?(?:move(?:ment)?|walk|run)|moves? automatically|no (?:direct )?movement|without moving)\b|自動移動|自动移动|movimiento automático|автоматическ\p{L}* движ/iu.test(controls))return true
+  if(/(?:탭|터치|클릭|누르면)(?:[^.!?\n]{0,22}(?:지점|위치|곳|칸|대상)|하여|해서|해|하[면고]|만)?(?:으?로)?\s*이동|\b(?:tap|click|point)(?: on (?:a |the )?\w+)?[ -]to[ -](?:move|walk)\b|タップで移動|点击移动/iu.test(controls))return true
+  return false
+}
+
+// Require positive movement instructions in the actual controls. A genre,
+// title or generic joystick diagram alone cannot opt a game into the HUD.
+export function requestsActionHud(plan){
+  if(excludesActionHud(plan))return false
+  const controls=[plan.mechanics,plan.screens].filter(Boolean).join('\n')
+  if(!/공격|스킬|격투|전투|보스전|(?:마법|투사체|화살)(?:을|를)?\s*(?:쏘|발사)|\b(?:attack\w*|skills?|strike|combat|shoot\w*|cast spells?)\b|攻撃|スキル|攻击|技能|atac|ataque|habilidad|атак|умени/iu.test(controls))return false
+
+  // Ignore camera pans, inventory drags and menu navigation, including when
+  // the same plan also describes real movement on a separate play screen.
+  const player=controls.replace(/(?:화면|시점|카메라|맵|지도|메뉴|카드|기물|말|커서|아이템|타일|블록|농기계)(?:을|를|의)?\s*(?:직접\s*)?(?:이동|움직|드래그)|\b(?:move|drag|pan) (?:the |a |your )?(?:cards?|pieces?|board|map|camera|screen|cursor|tiles?|items?)\b/giu,' ')
+  if(/(?:직접|자유롭게|연속으로|실시간으로)\s*(?:이동|움직|조종)|(?:자유|연속|8방향)\s*이동|이동하면서|이동하며|이동키|\b(?:free movement|continuous movement|direct(?:ly)? move|(?:move|steer|control) (?:your|the) (?:player|hero|character|avatar))\b|自由に移動|自由移动|movimiento libre|свободное движение/iu.test(player))return true
+  if(/(?:wasd|방향키)(?:으로|로)?\s*(?:이동|움직)|\b(?:wasd|arrow keys) (?:to )?(?:move|movement|steer)\b|\b(?:move|steer) (?:with|using) (?:the )?(?:wasd|arrow keys)\b/iu.test(player))return true
+  if(/(?:조이스틱|이동\s*패드)(?:으로|로)?\s*(?:이동|조향|조종|움직)|\b(?:move|steer) (?:with |using )(?:the |a )?(?:virtual )?(?:joystick|stick)|(?:joystick|virtual stick) movement\b|(?:ジョイスティック|仮想スティック)で移動|摇杆移动|mover con (?:la )?palanca|джойстик для движения/iu.test(player))return true
+  if(/방치형|농장|농사|\b(?:idle|farm(?:ing)?)\b/iu.test([plan.pitch,plan.idea,controls].join('\n')))return false
+  return /이동(?:하고|과|하며|하면서|·|,)\s*(?:공격|스킬|전투)|\bmove and (?:attack|fight)\b/iu.test(player)
 }
 
 // A rendering request is explicit. A 2D HUD or a sprite in a 3D world is
@@ -206,7 +243,30 @@ export function rewardSignals(code){
   }
 }
 
-export function standardChecks(code,{mode,action=false,lighting=false}={}){
+function inputEvidence(src){
+  const names=new Set(['input']),used=new Set(),sticks=new Set()
+  for(const m of src.matchAll(/\(\s*\w+\s*,\s*(\w+)\s*\)\s*(?:=>|\{)/g))names.add(m[1])
+  let axis=false
+  for(const m of src.matchAll(/\b(\w+)\s*\??\.\s*(x|y|down|pressed|released|keys|stick|attack(?:Pressed)?|skill(?:Pressed)?)\b(\s*\??\.\s*[xy]\b)?/g)){
+    if(!names.has(m[1]))continue
+    used.add(m[2])
+    if(m[2]==='stick'&&m[3])axis=true
+  }
+  // Recognize local aliases and destructured axes without running any code.
+  if(used.has('stick')&&!axis){
+    for(const m of src.matchAll(/\b(\w+)\s*=\s*(\w+)\s*\??\.\s*stick\b/g))if(names.has(m[2]))sticks.add(m[1])
+    for(const m of src.matchAll(/\b(\w+)\s*\??\.\s*[xy]\b/g))if(sticks.has(m[1]))axis=true
+    for(const m of src.matchAll(/\{[^{}]{0,96}\b[xy]\b[^{}]{0,96}\}\s*=\s*(\w+)\s*\??\.\s*stick\b/g))if(names.has(m[1]))axis=true
+  }
+  return {used,axis}
+}
+
+// An attack key may double as a menu shortcut. Only moving axes need a stick.
+export function usesActionInputs(source){
+  return inputEvidence(evidence(source)).axis
+}
+
+export function standardChecks(code,{mode,action,lighting=false,requireActionState=false}={}){
   const header=code.split(/\r?\n/,4).map(s=>s.trim())
   const checks=[]
   const check=(id,passed)=>checks.push({id,passed:!!passed})
@@ -214,7 +274,7 @@ export function standardChecks(code,{mode,action=false,lighting=false}={}){
   check('adaptive_hd',hd)
   if(!hd)return checks
   const three=header[1]==='// @three',two=header[1]==='// @2d'
-  const controls=header.slice(0,3).includes('// @controls action')
+  const controls=header[2]===gameStandard.controls.action
   const src=evidence(code)
   check('render_mode',(three||two)&&(!mode||mode===(three?'3d':'2d'))&&
     !header.slice(2).some(s=>/^\/\/\s*@(2d|three)$/.test(s)))
@@ -231,13 +291,14 @@ export function standardChecks(code,{mode,action=false,lighting=false}={}){
     /\.\s*(?:fillRect|strokeRect|stroke|fill|drawImage|putImageData|fillText|strokeText)\s*\(/.test(src)||
     /\bdrawSprite\s*\(/.test(src)))
   if(lighting&&three)check('lighting',/\b(?:Hemisphere|Directional|Point|Spot|Ambient|RectArea)Light\s*\(/.test(src))
-  const names=new Set(['input'])
-  for(const m of src.matchAll(/\(\s*\w+\s*,\s*(\w+)\s*\)\s*(?:=>|\{)/g))names.add(m[1])
-  const used=new Set()
-  for(const m of src.matchAll(/\b(\w+)\s*\??\.\s*(x|y|down|pressed|released|keys|stick|attack(?:Pressed)?|skill(?:Pressed)?)\b/g))
-    if(names.has(m[1]))used.add(m[2])
+  const {used,axis}=inputEvidence(src)
   check('controls',used.size>0)
-  if(action||controls)check('action_inputs',controls&&used.has('stick')&&
-    (used.has('attack')||used.has('attackPressed'))&&(used.has('skill')||used.has('skillPressed')))
+  const declared=header.includes(gameStandard.controls.action)
+  if(action===false&&(declared||used.has('stick')))check('action_inputs',false)
+  else if(action||declared||requireActionState&&used.has('stick')){
+    check('action_inputs',controls&&(action||requireActionState?axis:used.has('stick'))&&
+      (used.has('attack')||used.has('attackPressed'))&&(used.has('skill')||used.has('skillPressed')))
+    if(requireActionState&&controls)check('action_state',/[,{]\s*actionHud\s*[:,}]|\.\s*actionHud\s*=(?!=)/.test(src))
+  }
   return checks
 }

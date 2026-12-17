@@ -175,8 +175,8 @@ scene.add(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({vertexColors:
 | `node bridge.mjs start run.json` | 비공개 프로젝트를 시작하거나 같은 연결의 프로젝트를 이어서 제작 |
 | `node bridge.mjs jobs PROJECT_ID` | 해당 프로젝트의 대기 작업과 에셋 ID 확인 |
 | `node bridge.mjs jobs` | 기존에 배정된 작업을 찾을 때 이 연결의 대기 목록 확인 |
-| `node bridge.mjs image JOB_ID image.png` | 승인된 작업의 현재 단계에 PNG 한 장 등록 |
-| `node bridge.mjs preflight game.js` | 실행과 전송 없이 로컬에서 게임 문법과 구조 검사 |
+| `node bridge.mjs image JOB_ID image.png` | 이전 제작 방식의 배정된 작업에만 PNG 한 장 등록 |
+| `node bridge.mjs preflight game.js run.json` | 실행과 전송 없이 문법, 금지 동작, 그래픽 방식과 조작 설정을 확인하고 검수 항목 표시 |
 | `node bridge.mjs check artifact.json` | 선택한 단일 결과물을 서버에 보내 검사 |
 | `node bridge.mjs progress JOB_ID progress.json` | 지정한 작업의 중간 결과 전송 |
 | `node bridge.mjs complete JOB_ID artifact.json` | 지정한 작업의 최종 결과 전송 |
@@ -184,7 +184,9 @@ scene.add(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({vertexColors:
 
 `run.json`은 에이전트가 준비합니다. 예시로 `{"title":"반짝 온실","lang":"ko","mode":"2d","actionHud":false}`를 사용합니다. 픽셀 게임에는 `"pixelArt":true`를 추가합니다. 이전 대화나 게임 요청 원문은 넣지 않습니다. `start`가 돌려준 `project`, `id`, `stage`를 저장하세요. 같은 작품을 수정할 때는 `project`를 추가하고, 필요하면 가장 먼저 변경할 `stage`를 명시합니다.
 
-검사 파일은 단일 결과물 또는 `{"stage":"game","artifact":{...}}` 형태입니다. `complete`는 단일 결과물만 받습니다. 게임 결과 필드는 stage, reply, title, description, code입니다. 서버에서 소유권과 형식을 확인합니다.
+제작에 사용한 `run.json`과 게임 코드를 함께 검사합니다. 구형 작업은 `node bridge.mjs preflight game.js`로도 검사할 수 있습니다. 조작 설정이 변경됐다면 제출 전에 기획과 실제 코드를 대조하세요. 주사위나 카드처럼 버튼을 터치해 진행하는 게임은 `actionHud:false`를 사용합니다. 직접 조작하는 게임에서도 타이틀, 메뉴, 결과 화면에서는 패드가 나타나면 안 됩니다.
+
+검사 파일은 단일 결과물 또는 `{"stage":"game","artifact":{...}}` 형태입니다. `complete`는 단일 결과물만 받습니다. 게임 결과 필드는 stage, reply, title, description, code입니다. 서버에서도 소유권과 형식을 확인합니다. 검수 중에는 생성한 스크립트를 로컬 셸이나 브라우저 콘솔에서 직접 실행하지 마세요. Studio의 비공개 프로젝트에서 플레이 버튼을 눌러 두 화면 방향과 메뉴 전환을 확인합니다.
 
 이미지 생성 기능이 있는 에이전트가 내장 도구로 원화와 에셋을 그립니다. 시안과 작업 파일은 기기에 보관합니다. 크리에이터가 파일을 직접 등록할 필요는 없습니다. 로컬 게임에서는 생성한 그림 파일을 게임에서 그대로 사용합니다.
 
