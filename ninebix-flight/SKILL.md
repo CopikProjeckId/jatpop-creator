@@ -36,6 +36,14 @@ Automatically integrate the host SDK from the first playable build. The verified
 - Use the supported host modes and optional `input.party` for requested live shared movement. Stay playable offline. No direct network, account, DOM or storage access from game code.
 - Use the shared loader and cache. Choose the asset inventory freely. Keep only runtime dependencies. For motion and rigging see `standard.art.motion` and `standard.art.rig` via `guide art` and `guide glb`. If using Blender, run `node scripts/bridge.mjs blender` and check its own NumPy, actual export and GPU separately. Get consent for installation or repair.
 
+## Pixel or voxel look only on request
+
+Apply this section only when the creator explicitly asks for pixel art or voxel art, for example 픽셀 아트, 도트, pixel art, 복셀 or voxel. Never choose either look yourself. A pixel resolution, chiptune sound, a retro mood, blocky menus, a declined look or pixel textures on a 3D scene do not count.
+
+- Pixel: put `// JATPOP pixel` on its own line within the first eight lines and read `guide pixel`. Use `// @2d` unless the creator also wants a 3D scene. Animate subjects with `drawSprite` and PNG atlases from `scripts/pixel-art.py` at one whole-number scale. Keep text in host components.
+- Voxel: put `// JATPOP voxel` on its own line within the first eight lines and read `guide voxel`. Use `// @three`. Build every voxel character, prop and terrain chunk with the player's `voxelRig`. Never write a voxel mesher, BoxGeometry cubes or instanced cube fields.
+- `preflight` and `finish` enforce these rules only in a game with one of these lines. Declare one look at most and remove the line if the creator drops it.
+
 ## Local build and evidence
 
 Keep the editable project in the creator’s chosen structure. In a separate release folder place `game.js`, `project.json` and the named runtime files. A minimal manifest is `{"title":"Title","description":"Summary","visuals":[]}`. A visual can be `{"id":"hero","name":"Hero","file":"hero.glb"}`. See `guide delivery` for options. Use the Studio worker function body with `// @size adaptive-hd` first and `// @three` or `// @2d` second. 2D uses Canvas 2D in the shared player. Phaser 3 is not available until the shared player ships it, so never make a standalone build. Add `// @models` within the first four lines for GLBs. Return a `(dt,input)` function. Use `input.render !== false` to avoid extra drawing during catch-up. Measure the display with `input.frameMs` and `performance.surface.scale`. Keep simulation on fixed dt.

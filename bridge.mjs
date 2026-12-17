@@ -300,7 +300,15 @@ const gameHints={
   action_inputs:'Only direct movement with combat uses // @controls action on line 3. Read input.stick axes, attack and skill. Remove it for turn or pointer games.',
   action_state:'Return a top-level actionHud boolean in the first 24 frame fields. Use true only during direct movement and false for menus, turn selection and results.',
   host_controls:'Remove canvas-drawn pause, sound, settings, fullscreen or loading controls. The shared player already provides them in its top bar and opening.',
-  canvas_menu:'Menu and button labels are drawn on the canvas. Move them to input.ui.menu, input.ui.tabs, input.ui.panel or input.ui.hud so the shared player renders them.'
+  canvas_menu:'Menu and button labels are drawn on the canvas. Move them to input.ui.menu, input.ui.tabs, input.ui.panel or input.ui.hud so the shared player renders them.',
+  art_look:'Declare at most one look. Keep // JATPOP pixel or // JATPOP voxel only for the look the creator asked for.',
+  pixel_scale:'Pass drawSprite a whole-number scale of at least 1. Other scales draw nothing. See guide pixel.',
+  pixel_sprites:'Animate the requested pixel subjects with drawSprite clips from PNG atlases. See guide pixel.',
+  pixel_smoothing:'Set ctx.imageSmoothingEnabled=false before drawing pixel images yourself. drawSprite already does.',
+  voxel_mode:'voxelRig exists only in Three.js games. Use // @three on line 2.',
+  voxel_engine:'Build the requested voxel models with voxelRig from the shared player. See guide voxel.',
+  voxel_boxes:'Remove BoxGeometry. In a voxel game every cube comes from voxelRig. Use THREE.Box3Helper for outlines.',
+  voxel_mesher:'Custom indexed geometry found. Build voxel models and terrain with voxelRig and keep custom geometry for non-voxel effects.'
 }
 function preflight(code,env,run,review=[]){
   gameSource(code,env)

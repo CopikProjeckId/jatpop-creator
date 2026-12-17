@@ -1,7 +1,7 @@
 // Offline advice only. Never execute a draft or copy private notes, paths,
 // screenshots, game state or arbitrary fields into a report.
 import {createHash} from 'node:crypto'
-import {gameStandard,performanceReview} from './game-standard.mjs'
+import {artLook,gameStandard,performanceReview} from './game-standard.mjs'
 
 const hash=value=>createHash('sha256').update(value).digest('hex')
 const written=value=>typeof value==='string'&&!!value.trim()
@@ -79,8 +79,12 @@ export function reviewGame({code,observations,previous}){
   if((revision==='changed'||notes.changes)&&!notes.retest)unverified.push('retest')
 
   const headers=code.split(/\r?\n/,6).map(line=>line.trim())
+  // Look-specific questions only for a pixel or voxel look the creator asked for.
+  const look=artLook(code)
   const questions={
-    art:headers[1]==='// @three'?
+    art:look==='pixel'?'At phone and desktop size, does every sprite sit on whole pixels at one scale, without blur, shimmer or mixed pixel sizes?':
+      look==='voxel'?'From the playing camera, do the voxel silhouettes, face shading and closed joints read clearly through the whole motion?':
+      headers[1]==='// @three'?
       'Freeze anticipation, contact and recovery. Can you read the silhouette, weight and grounding from the playing camera?':
       'At phone size, can you tell the active object and the consequence of a move from the background, even with effects reduced?',
     design:'Play the same decision two ways. Which trade-off changes the outcome or makes the next attempt interesting?',

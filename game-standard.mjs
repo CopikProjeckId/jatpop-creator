@@ -35,11 +35,22 @@ export const gameStandard = Object.freeze({
   art:{
     inventory:'Derive the full asset inventory from the game. Choose any count, grouping and structure, including entirely procedural art. For each scene consider subjects, states, animation, effects, sound and reuse. Track dependencies, scale, attachments and loading costs where useful. Register actual runtime files only. Never pad or truncate the design to match an example or upload batch.',
     localConcept:'Default for new runs. Go from plan to assets to game. The flag skips the concept job. Keep working files on the device. Stream text and normalized scene placements with empty visuals. Finish local game preflight and isolated offline layout checks before uploading runtime assets once on assets completion. Play only in private Studio QA.',
+    looks:'Pixel art and voxel art are opt-in looks. Apply pixelArt or voxelArt only when the creator explicitly asks for that look in their own words, such as pixel art, dot art, 16-bit sprites, 픽셀, 도트, ドット絵 or 像素 for pixels and voxel, 복셀, ボクセル or 体素 for voxels. A screen resolution in pixels, chiptune sound, a retro mood, a blocky interface, a declined look or pixel textures on a 3D scene is not such a request. Never choose either look yourself. For a requested look put // JATPOP pixel or // JATPOP voxel on its own line within the first eight lines of game.js. preflight and finish apply the matching checks only to a game with that line. Declare at most one look and remove the line when the creator drops it.',
     pixelArt:{
-      when:'Pixel art is optional. For the built-in 2D pixel sprite workflow, choose mode 2d and pixelArt true. You can also draw or animate your own sprites. With capabilities.player.mixedAtlas, composite animated PNG sprites over either a 2D scene or a Three.js render.',
-      prepare:'Create your own pixel assets. For optional grid cleanup run uv run --script scripts/pixel-art.py locally on pixel-style PNGs. Proper Pixel Art corrects the pixel grid by default. Use native only for exact pixel grids. Keep the same canvas, ground line and pivot across poses.',
-      atlas:'Group animation clips for one subject in one RGBA8 PNG using the atlas command. On assets completion send --image ID name.png --atlas ID name.json. Exclude local paths and source frames.',
-      playback:'Use drawSprite(id,clip,elapsedSeconds,x,y,scale,flipX=false) with an integer scale and pixel pivot. Test loops, final frames, pose changes and both layouts. Keep the HUD separate.'
+      when:'Only for a creator-requested pixel look marked // JATPOP pixel. Use // @2d. If the creator also asks for a 3D scene, keep // @three and draw the sprites with drawSprite after the scene. Connected legacy runs mark the same request with pixelArt true.',
+      prepare:'Create your own pixel assets at the final grid with one art pixel per texel and a deliberate palette. For optional grid cleanup run uv run --script scripts/pixel-art.py locally on pixel-style PNGs. Proper Pixel Art corrects the pixel grid by default. Use native only for exact pixel grids. Keep the same canvas, ground line and pivot across poses.',
+      atlas:'Group the clips of one subject in one RGBA8 PNG with uv run --script scripts/pixel-art.py atlas hero.source.json hero.png, which also writes hero.json. Attach that object as atlas to the hero PNG row in project.json. Frames run left to right and top to bottom, up to 1920 px per side and 1920×1080 pixels per sheet. Connected runs send --image ID name.png --atlas ID name.json on assets completion. Exclude local paths and source frames.',
+      playback:'Use drawSprite(id,clip,elapsedSeconds,x,y,scale,flipX=false). It draws the frame at its pivot with smoothing off. It returns false and draws nothing for an unknown id or clip or a scale that is not a whole number of at least 1. Choose one whole-number scale per scene from the display size and place subjects on whole art pixels. Turn off ctx.imageSmoothingEnabled for pixel images you draw yourself. Test loops, final frames, pose changes and both layouts. Keep the HUD and text in host components.',
+      checks:'With // JATPOP pixel, preflight and finish reject a literal drawSprite scale that is not a whole number of at least 1. Review hints flag a game without drawSprite animation and pixel images drawn with smoothing on.'
+    },
+    voxelArt:{
+      when:'Only for a creator-requested voxel look marked // JATPOP voxel. Use // @three. The shared player supplies voxelRig to games that call it. Build every voxel character, prop and terrain chunk with voxelRig. Never write a voxel mesher, BoxGeometry cubes, per-cube meshes or instanced cube fields, and never copy player code.',
+      paint:'voxelRig({size:[w,h,d],parts:["body","head"],unit:0.1,paint:(joint,dot,box,oval,line)=>{...}}) draws on a grid of up to 128 cells per side and 262144 cells. Call joint(part,x,y,z) once per part to set its pivot. dot(part,color,x,y,z) sets one voxel, box(part,color,x0,y0,z0,x1,y1,z1) fills inclusive corners, oval(part,color,cx,cy,cz,rx,ry,rz) fills an ellipsoid and line(part,color,x0,y0,z0,x1,y1,z1,r) fills a round capsule. Colors are #rrggbb, or . to erase. Later strokes overwrite earlier ones. The first part is the root and the other parts attach to it.',
+      compact:'For deeper hierarchies call voxelRig({size:[w,h,d],palette:{a:"#rrggbb"},unit:0.1,parts:[{name,parent,pivot:[x,y,z],draw:stamp=>stamp("a",x,y,z,sx,sy,sz)}]}) with up to 64 cells per side, up to 64 single-character palette keys and integer stamps. parent names an earlier part, or null for the root.',
+      rig:'A rig holds up to 12 parts and about 50,000 faces. voxelRig returns a THREE.Group with its origin at the bottom center of the grid, +Y up and one bone per part, named after the part. unit is the world size of one voxel. Face +Z for the front. Pose bones from a shared phase clock with getObjectByName or play your own AnimationClip. rig.userData.voxels reports voxels, exposed faces and triangles.',
+      reuse:'Build each design once during setup and clone() it for repeats. Clones share geometry and own their bones. Split large worlds into chunk rigs. Rebuild only an edited chunk, outside the hot path and never every frame, and dispose the replaced geometry and material.',
+      look:'Light the matte vertex colors with real lights. Give each part a readable silhouette, plant feet and keep joints closed through the whole motion. Check the busiest scene from the playing camera in both layouts. Use THREE.Box3Helper for an outline or block cursor and THREE.Points or small rigs for debris.',
+      checks:'With // JATPOP voxel, preflight and finish require // @three, a voxelRig call and no BoxGeometry. A review hint flags custom indexed geometry.'
     },
     quality:'For 3D and 2.5D, imagine the most beautiful, exhilarating moment in this world. You direct silhouettes, materials, color, staging and animation within the brief. Make light, weight and motion feel as close to real life as the chosen style allows, from idle to impact. Aim for photorealism in physical response even in stylized art. Preserve the creator’s style, legible play, performance and reduced motion. Examples illustrate decisions and leave the visual design open.',
     motion:'For each moving subject plan distinct poses, contact points and transitions driven by play. A wheeled racer can steer and spin wheels independently, pitch under braking, lean in turns and settle as grip returns. A character can plant a foot, shift weight, lead with the torso and follow through with limbs. Match the subject. Compare start, contact, recovery and interrupted motion at game speed. Translating the whole model alone rarely conveys articulation.',
@@ -317,6 +328,8 @@ export function performanceReview(code){
     review.push('Check graphics allocations in the frame callback. Move recurring creation to setup or a bounded pool.')
   if(/\.\s*(?:readPixels|readRenderTargetPixels|getImageData|toDataURL)\s*\(/.test(body))
     review.push('Check synchronous pixel readback in the frame callback. Cache source data before play.')
+  if(artLook(code)==='voxel'&&/\bvoxelRig\s*\(/.test(body))
+    review.push('Check voxelRig calls in the frame callback. Build rigs during setup and rebuild only an edited chunk outside the hot path.')
   for(const call of body.matchAll(/\.\s*setSize\s*\(/g)){
     if(/\.\s*resized\b[^;{}]{0,80}\{?[^;{}]*$/.test(body.slice(Math.max(0,call.index-160),call.index)))continue
     review.push('Check renderer resizing. Keep buffers stable during motion. Change size only for viewport changes or sustained quality tiers with a cooldown.')
@@ -407,6 +420,39 @@ export function canvasLabels(code){
   return {host:[...host],menu:[...menu]}
 }
 
+// Pixel and voxel rules apply only to a game whose header records the
+// creator's explicit request. Undeclared games never receive these checks.
+export function artLook(code){
+  if(typeof code!=='string')return null
+  const lines=code.split(/\r?\n/,8).map(line=>line.trim())
+  const pixel=lines.includes('// JATPOP pixel'),voxel=lines.includes('// JATPOP voxel')
+  return pixel&&voxel?'both':pixel?'pixel':voxel?'voxel':null
+}
+
+// Literal scales only. drawSprite draws nothing below 1 or between whole
+// numbers. A computed scale still needs a look at the actual sizes.
+function badSpriteScale(src){
+  for(const call of src.matchAll(/\bdrawSprite\s*\(/g)){
+    const args=[],end=Math.min(src.length,call.index+call[0].length+2000)
+    let depth=0,arg=''
+    for(let i=call.index+call[0].length;i<end;i++){
+      const ch=src[i]
+      if(!depth&&(ch===','||ch===')')){
+        args.push(arg.trim())
+        arg=''
+        if(ch===')')break
+        continue
+      }
+      if('([{'.includes(ch))depth++
+      else if(')]}'.includes(ch))depth--
+      arg+=ch
+    }
+    const scale=args[5]
+    if(scale!==undefined&&/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(scale)&&!(Number.isInteger(+scale)&&+scale>=1))return true
+  }
+  return false
+}
+
 export function standardChecks(code,{mode,action,lighting=false,requireActionState=false,creative=false,hostUi=false}={}){
   const header=code.split(/\r?\n/,4).map(s=>s.trim())
   const checks=[]
@@ -455,6 +501,19 @@ export function standardChecks(code,{mode,action,lighting=false,requireActionSta
     const drawn=canvasLabels(code)
     check('host_controls',!drawn.host.length,true)
     check('canvas_menu',!drawn.menu.length)
+  }
+  const look=artLook(code)
+  if(look==='both')check('art_look',false,true)
+  if(look==='pixel'){
+    check('pixel_scale',!badSpriteScale(src),true)
+    check('pixel_sprites',/\bdrawSprite\s*\(/.test(src))
+    check('pixel_smoothing',!/\.\s*drawImage\s*\(/.test(src)||/\bimageSmoothingEnabled\s*=\s*(?:false|!1|0)(?![\w.])/.test(src))
+  }
+  if(look==='voxel'){
+    check('voxel_mode',three,true)
+    check('voxel_engine',/\bvoxelRig\s*\(/.test(src),true)
+    check('voxel_boxes',!/\bBoxGeometry\b/.test(src),true)
+    check('voxel_mesher',!(/\bBufferGeometry\b/.test(src)&&/\.\s*setIndex\s*\(/.test(src)))
   }
   return checks
 }

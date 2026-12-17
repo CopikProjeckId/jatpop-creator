@@ -84,15 +84,59 @@ Apply this only to games with monsters and only to actions they use. Map every c
 - Studio provides `sound.monster(kind, strength)` for `step`, `leap`, `land`, `windup`, `attack`, `hurt` and `defeat`. Strength runs from 0 silent to 1 near (default). Use short `sound(hz,seconds)` notes only for separate markers such as crouch, air movement and recovery. Avoid duplicate tones. Use `sound.hit('damage',x,y)` only on confirmed player damage. Draw the corresponding cues yourself.
 - Trigger once per actor, action instance, cycle and marker crossed. Cull remote repetitive sounds and cap crowd playback. Prioritize nearby warnings and player damage. Studio selects one monster cue per paint. Check solo and crowd scenes, missed and cancelled attacks, hurt, defeat and resume. Compare animation markers and cue requests to actual playback and hit timing. Preserve visible states under mute and reduced motion.
 
-## Optional pixel work
+## Pixel art and voxel art only on request
 
-Use the available local art tools. A PNG row can include an inline atlas object in project.json. For example
+Apply this section only when the creator explicitly asks for pixel art or voxel art in their own words. Pixel requests include pixel art, dot art, 16-bit sprites, 픽셀, 도트, ドット絵 and 像素. Voxel requests include voxel, 복셀, ボクセル and 体素. A screen resolution in pixels, chiptune sound, a retro mood, a blocky interface, a declined look such as “도트 말고” and pixel textures on a 3D scene do not count. Never pick either look yourself.
+
+Record the request with `// JATPOP pixel` or `// JATPOP voxel` on its own line within the first eight lines of game.js. `preflight` and `finish` then enforce the matching rules. Games without the line receive no pixel or voxel checks. Declare at most one look and remove the line if the creator drops it. `guide pixel` and `guide voxel` summarize the same rules.
+
+### Pixel art
+
+- Use `// @2d`. If the creator also asks for a 3D scene, keep `// @three` and draw the sprites with `drawSprite` after rendering the scene.
+- Draw at the final grid with a deliberate palette. Keep the frame size, ground line and pivot the same across poses. To clean up one image run `uv run --script scripts/pixel-art.py image source.png scene.png --width 320 --height 180`.
+- Build one atlas per subject from a source manifest such as
 
 ```json
-{"frameWidth":64,"frameHeight":64,"pivotX":32,"pivotY":58,"columns":4,"colors":32,
+{"frameWidth":64,"frameHeight":64,"pivotX":32,"pivotY":58,"colors":32,
  "clips":[{"name":"idle","fps":6,"loop":true,"frames":["frames/a.png","frames/b.png"]},
           {"name":"jump","fps":10,"loop":false,"frames":["frames/c.png","frames/d.png"]}]}
 ```
+
+  `uv run --script scripts/pixel-art.py atlas hero.source.json hero.png` writes hero.png and hero.json. Attach that JSON object to the PNG row in project.json:
+
+```json
+{"id":"hero","name":"Hero","file":"hero.png",
+ "atlas":{"version":1,"frameWidth":64,"frameHeight":64,"pivotX":32,"pivotY":58,
+          "clips":[{"name":"idle","start":0,"count":2,"fps":6,"loop":true},
+                   {"name":"jump","start":2,"count":2,"fps":10,"loop":false}]}}
+```
+
+- Draw with `drawSprite(id, clip, elapsedSeconds, x, y, scale, flipX)`. It places the frame's pivot at x, y with smoothing off. The scale must be a whole number of at least 1. Any other value draws nothing and returns false. Choose one scale per scene, for example `Math.max(1, Math.floor(Math.min(W / 320, H / 180)))`, and place subjects on whole art pixels. Set `ctx.imageSmoothingEnabled = false` before drawing other pixel images yourself.
+- Keep scores, labels and menus in host components at full resolution. Check loops, final frames, flips and both layouts at phone and desktop size.
+
+### Voxel art
+
+- Use `// @three`. The shared player supplies `voxelRig` to any game that calls it. Build every voxel character, prop and terrain chunk with it. Never write your own voxel mesher, BoxGeometry cubes, per-cube meshes or instanced cube fields, and never copy player code. Use `THREE.Box3Helper` for an outline or block cursor and `THREE.Points` or small rigs for debris.
+- Paint form, up to 128 cells per side, 262,144 cells per grid and 12 parts:
+
+```js
+const hero = voxelRig({size: [24, 32, 16], unit: 0.1, parts: ['body', 'head', 'armL', 'armR', 'legL', 'legR'],
+  paint: (joint, dot, box, oval, line) => {
+    joint('body', 12, 9, 8); box('body', '#3d6fb6', 8, 9, 5, 15, 18, 10)
+    joint('head', 12, 19, 8); oval('head', '#f2c9a0', 12, 24, 8, 5, 5, 4)
+    dot('head', '#202020', 10, 25, 11); dot('head', '#202020', 14, 25, 11)
+    joint('armL', 7, 17, 8); line('armL', '#3d6fb6', 6, 17, 8, 5, 10, 8, 1)
+    joint('armR', 17, 17, 8); line('armR', '#3d6fb6', 18, 17, 8, 19, 10, 8, 1)
+    joint('legL', 10, 8, 8); box('legL', '#2b2b38', 9, 0, 6, 11, 8, 9)
+    joint('legR', 14, 8, 8); box('legR', '#2b2b38', 13, 0, 6, 15, 8, 9)
+  }})
+```
+
+  `joint(part, x, y, z)` sets each part's pivot once. `dot` sets one voxel, `box` fills inclusive corners, `oval(part, color, cx, cy, cz, rx, ry, rz)` fills an ellipsoid and `line(part, color, x0, y0, z0, x1, y1, z1, r)` fills a round capsule. Colors are `#rrggbb`, or `.` to erase. Later strokes overwrite earlier ones. The first part is the root and the other parts attach to it.
+- For deeper hierarchies use the compact form with up to 64 cells per side: `voxelRig({size, palette: {a: '#rrggbb'}, unit, parts: [{name, parent, pivot: [x, y, z], draw: stamp => stamp('a', x, y, z, sx, sy, sz)}]})`. `parent` names an earlier part, or `null` for the root. Palette keys are single letters or digits.
+- The result is a `THREE.Group` with its origin at the bottom center of the grid, +Y up and one bone per part, named after the part. `unit` is the world size of one voxel. Face +Z for the front. Pose bones from a shared phase clock, for example `hero.getObjectByName('armL').rotation.x = swing`, or play your own AnimationClip. A rig allows about 50,000 faces. `hero.userData.voxels` reports voxels, exposed faces and triangles.
+- Build each design once during setup and `clone()` repeats. Clones share geometry and own their bones. Split large worlds into chunk rigs. Rebuild only an edited chunk, never every frame, and dispose the replaced geometry and material.
+- Light the matte vertex colors with real lights. Check silhouettes, planted feet and closed joints through the whole motion, and the busiest scene from the playing camera in both layouts.
 
 ## Legacy connection reference
 
