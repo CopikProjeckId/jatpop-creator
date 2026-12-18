@@ -5,17 +5,17 @@ import {mkdir,writeFile} from 'node:fs/promises'
 import {resolve} from 'node:path'
 
 const files={
-  "README.md": "e4d4fc07c80853e38fc796a133e16240bbaac550dd72ad9b94ccf68f4dd0b959",
-  "director.mjs": "d6c12a893888f4060a1cb6437effa35d7ab87c44695951c05703d75c8bb32297",
+  "README.md": "f12e4293e9a31c766d448c585369852be8ce405e50d7d9c798256715917d7a39",
+  "director.mjs": "18b8bf33c2fe0eeb91df95d304c592d6e4e88764d6f85e88b6a3085924e65a72",
   "director-review.mjs": "cea5edcde60ca93799c2af8f6b597d297eb9c42c6077792948e8bb281e5a29b6",
   "final-pack.mjs": "e7316e14f30a3b334b1f7c59a12887b1883eace44f076404c6cb3f8f38f5715b",
   "studio-glb.mjs": "b19ee97bb8ab6df7b1e0b038296ca1b45055775faba0baa65cf48b51585b4f05",
   "playtest.mjs": "9f87b30510a537f7f4f64082367641e36b2c889c6d9ba421d7ed03614ec6ff6b",
-  "reference.md": "fdb929d70b26dcc081cc703c09753d161f2f5821bdac4406f1109024f4e47d23",
+  "reference.md": "4b6b093cd70c291792a881ee9cd3e753612c1d923740aa6149c02d4cf9338daf",
   "bridge.mjs": "21a4c8d7ffd4cb3c17b12cd7df1d945d057e1747187fa7d4d01b21a268f5586b",
-  "game-standard.mjs": "cc0d6b0fdef6df91ab3f32b415617b98382b4463eadade467f3c7cbc294fb6c2",
+  "game-standard.mjs": "fc3da566bc0c62b04b93ff0b2d01cc24f3b0098ba8d71250947cfb35c2956633",
   "install.mjs": "cbd9b688af12ddffd454ddcc0d0233197ff23c60b2109416630a18c6c8c3db43",
-  "ninebix-flight/SKILL.md": "54514c8a38446bb3cb427790af94b91d02cbc496f99f15820cd4a2ef1a775d1d",
+  "ninebix-flight/SKILL.md": "9084b2c96632b8c1265aa4ca4a415e61c3d05c97eabadb6352fe5ca089b0c0f7",
   "export-mesh.py": "58d13abe7310046d44d049012ae6f340871824249f2212d70883f01893e5f2ed",
   "pixel-art.py": "26133f0b26e78aaacfb1b23a9f305be7fff2ddbafc3f6020719869ff48144ffe",
   "mechanism.mjs": "6f69fdd563ee1cb20ba1c302b787f342f5b3d495e5d6c293183dc6f71f49f153"

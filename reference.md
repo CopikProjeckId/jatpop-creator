@@ -1,8 +1,8 @@
 # Jatpop reference
 
-Consult the relevant heading only. The installed scripts and this file live together. Use the creator’s own agent and PC. New projects use terminal delivery with `finish`. Jobs, project tokens and remotely saved stages are for existing connected projects only.
+Consult the heading you need. The platform rails in SKILL.md apply to every section, and everything else here is guidance to adapt. The installed scripts and this file live together. New games are built and checked on the creator’s PC and packaged with `finish`. The last section applies only when the creator explicitly asks to maintain an existing connected project.
 
-## Host integration details
+## Host services: online, ads, purchases and saves
 
 - Default to client-only gameplay. Genre, real-time combat, duels, AI opponents, lobbies and shared-device play do not imply online play. Add online features only on explicit creator request. Let a supported host connect matchmaking, rooms or chat after player opt-in. Keep account saves, ads and purchases independent.
 - For an online request, recommend asynchronous play first unless simultaneous play was explicitly requested. Offer a concrete loop in the creator's language, such as sharing a course code and comparing scores manually at different times, or racing a locally recorded ghost. Explain solo play and retry. If timing is unclear, ask whether players need to see each other move. Never promise unavailable rankings, shared saves, replay uploads or combat servers. Read `standard.online` for current plan and ad rules.
@@ -20,15 +20,15 @@ Consult the relevant heading only. The installed scripts and this file live toge
 
 ## Fullscreen orientation
 
-Quick and creator games use the same Jatpop opening splash and player top bar across preview, review and release. The host handles loading, title, sound, vibration, pause, settings, orientation, fullscreen and exit. Share and favorite are public-only host actions. Start with the actual scene. Never add a second loading screen, artificial delay or duplicate system controls. Keep game rules such as a race countdown. Do not subtract the toolbar and safe area again. Use the host HUD for stats. Check first entry, long titles and the 320px mobile layout.
+Quick and creator games use the same Jatpop opening splash and player top bar across preview, review and release. The host handles loading, title, sound, vibration, pause, settings, orientation, fullscreen and exit. Share and favorite are public-only host actions. Start with the actual scene, without a second loading screen, an artificial delay or duplicate system controls. Keep game rules such as a race countdown. Do not subtract the toolbar and safe area again. Use the host HUD for stats. Check first entry, long titles and the 320px mobile layout.
 
-Choose the preferred direction from play and the user's request. For a landscape-first game such as a side-scrolling RPG, place `// JATPOP landscape` on its own line after the header directives within the first six lines. Preserve it on edits. In Studio the host requests landscape on fullscreen entry. Verify an animated phone-turn cue if the viewport stays portrait after a denied, pending or missing lock. Check reduced motion, manual portrait override, rotation and exit without losing the round. Do not draw a second cue.
+Choose the preferred direction from play and the user's request. For a landscape-first game such as a side-scrolling RPG, place `// JATPOP landscape` on its own line after the header directives within the first six lines. Preserve it on edits. In Studio the host requests landscape on fullscreen entry. Verify an animated phone-turn cue if the viewport stays portrait after a denied, pending or missing lock. Check reduced motion, manual portrait override, rotation and exit without losing the round. The host draws that cue, so the game adds none.
 
 For continuous car racing use `standard.controls.drivingGuide`. Prefer landscape. The host supplies independent steering, brake, boost and handbrake controls only while `driveHud` is true. Do not substitute the combat HUD. Test steering and braking together, drift recovery, boost depletion, rotation and the garage in both orientations. Preserve explicitly requested alternative controls.
 
 ## Studio web interface
 
-Follow `standard.interface.webFlow`. The shared Jatpop player is the only shell: no own page, launcher, second player, loading screen, top bar or system controls, no copied player files and no imports from another game. To tint host actions and readouts, optionally put `// JATPOP theme #RRGGBB` on its own line within the first six lines, replacing the value with your chosen accent. The host manages contrast. Existing ocean, sunset and forest themes remain available. Use the trusted host HTML components for the entire screen flow. Keep the canvas for the scene, interactive pieces, world marks and effects. Supply plain text and state only. Never inject markup, styles, scripts, URLs or DOM access. Leave existing saved games intact when updating another feature.
+Follow `standard.interface.webFlow` within the one-shell and host-component rails of SKILL.md. To tint host actions and readouts, optionally put `// JATPOP theme #RRGGBB` on its own line within the first six lines, replacing the value with your chosen accent. The host manages contrast. Existing ocean, sunset and forest themes remain available. Use the trusted host HTML components for the entire screen flow. Keep the canvas for the scene, interactive pieces, world marks and effects. Supply plain text and state only. Never inject markup, styles, scripts, URLs or DOM access. Leave existing saved games intact when updating another feature.
 
 - For every tick with a panel visible, call `input.ui.menu(hint, labels, disabled = [], title = input.gameTitle, kind = "menu", selected)` once. Up to six short localized strings keep the button grid. For items, prices, counts or longer lists pass rows such as `{label:"Potion", detail:"Restores 30 HP", value:"x3", icon:"potion"}`; rows or more than six entries use the host scrolling list (up to 24) and `selected` highlights the current row. Kinds are `lobby`, `menu`, `shop`, `inventory`, `dialog`, `result` and `sheet` (a bottom sheet above the tabs). Use stable ordering and offer Back. Return `menuOpen:true`, `actionHud:false`, `driveHud:false` while open. Suspend gameplay behind it.
 - For a lobby with two or three implemented modes, call `input.ui.menu(hint, [start, ...modes], [], title, "lobby", selected)` with a selected index from 1 to the mode count. Positive choices only switch modes. Choice 0 starts the selected mode. Never offer unsupported online play.
@@ -38,7 +38,6 @@ Follow `standard.interface.webFlow`. The shared Jatpop player is the only shell:
 - Register rules or controls with `input.ui.help(title, text)` each tick. The host shows its help button and pauses while the player reads. Never draw a separate rules screen.
 - During play call `input.ui.hud(items)` each tick with 1–6 entries for game stats: short strings, gauges `{label, value, max, tone}` or figures `{label, value}`. Tones are `health`, `danger`, `energy`, `gold` and `accent`. The HUD stays visible while a menu, sheet or panel is open. Menus, tabs, sheets, panels and the HUD float over the canvas, so the playfield never moves or resizes when they change; `playtest.mjs` reports a layout shift otherwise. Keep the host top bar, driving and combat controls separate. Do not redraw them. Use `finish(score,won)` once for the actual end and let the host offer replay.
 - Check real HTML button activation, keyboard operation, disabled items, index zero, return paths, rotation and no duplicate actions. Test in both layouts. Inspect the first playable moment after closing each panel. Recheck in a compact preview such as 299×168 CSS px and its portrait counterpart, then fullscreen. Shorten labels, page secondary choices and keep the primary action reachable without shrinking touch targets. Reflow at the actual display size.
-
 
 ## Art and modeling
 
@@ -50,10 +49,10 @@ For complex assemblies aim for CAD-level precision. Adapt these checks to the ob
 
 ### Mechanical transformations
 
-Use these checks for deployable or transforming objects. Choose a mechanism that fits the requested design. A die robot, for example, begins as a completely closed die with six pipped faces and the whole folded robot inside. The panels retain their identities as they unfold into the deployed assembly.
+Use these checks when the creator asks for a deployable or mechanically transforming object. Choose a mechanism that fits the requested design. A die robot, for example, begins as a completely closed die with six pipped faces and the whole folded robot inside. The panels retain their identities as they unfold into the deployed assembly.
 
 1. Map every moving part from the closed state to its deployed role. Assign stable IDs, parent links, local volumes, origin, pivot, axis, allowed angle or travel, both endpoint transforms and clearance. Check internal volume and shell closure. Verify that all parts fit together.
-2. Sequence releases, clearance moves, rotations or slides, and locks. Check swept volumes between poses, including neighboring moving parts. Build the hierarchy once in Three.js. Set local rotations and offsets from a shared phase clock, update world matrices and collision bounds together and keep dimensions constant. Reject swapping, hiding or shrinking parts to simulate deployment.
+2. Sequence releases, clearance moves, rotations or slides, and locks. Check swept volumes between poses, including neighboring moving parts. Build the hierarchy once in Three.js. Set local rotations and offsets from a shared phase clock, update world matrices and collision bounds together and keep dimensions constant. Keep every part present, because swapping, hiding or shrinking parts breaks the mechanical illusion.
 3. Save local closed and deployed snapshots and a per-part checklist covering fit, assembly, interference, timing, pause, resume and reverse motion when supported. Inspect intermediate poses, seams, face markings, support contacts and the actual meshes in play. Keep this evidence local.
 4. Optionally run `node scripts/mechanism.mjs design.json` offline for rigid box approximations. Check flagged overlaps in the model. Sampling cannot certify continuous clearance or artistic quality. Never submit this file as a Studio field.
 
@@ -138,15 +137,28 @@ const hero = voxelRig({size: [24, 32, 16], unit: 0.1, parts: ['body', 'head', 'a
 - Build each design once during setup and `clone()` repeats. Clones share geometry and own their bones. Split large worlds into chunk rigs. Rebuild only an edited chunk, never every frame, and dispose the replaced geometry and material.
 - Light the matte vertex colors with real lights. Check silhouettes, planted feet and closed joints through the whole motion, and the busiest scene from the playing camera in both layouts.
 
-## Legacy connection reference
+## Header lines
 
-Use only at the creator's explicit request to maintain an existing connected project. Never run any of these API commands for an offline game. The legacy JSON budget and progress messages apply only to that protocol. Do not send personal materials to a remote service.
+`game.js` starts with its header lines in this order. The host and the checks read them only in these positions.
+
+1. `// @size adaptive-hd`
+2. `// @three` or `// @2d`
+3. `// @controls action`, only for direct movement with combat
+
+Optional lines follow in this order: `// @models` for supplied GLB models within the first four lines, `// @channel small` for requested live shared movement within the first five, `// JATPOP landscape`, `// JATPOP theme #RRGGBB` and `// JATPOP driving` within the first six, and `// JATPOP pixel` or `// JATPOP voxel` for a requested look within the first eight.
+
+## Legacy connected projects only
+
+Use this section only when the creator explicitly asks to maintain an existing connected project. It never applies to new or offline games, which follow SKILL.md and `finish`. Run none of these API commands for an offline game. The legacy JSON budget and progress messages apply only to that protocol. Keep personal materials off remote services.
+
+### Connection
 
 - On an authorized connection, run `node scripts/bridge.mjs skills` and inspect `capabilities.player` before targeting the player. `webFlow` exposes host menus and HUD, `renderTick` marks presentation ticks, `frameMs` reports completed display intervals, and `themeAccent` enables custom accents. The offline standard describes this kit. Treat missing flags as unavailable. On older hosts, preserve a compatible existing flow, draw when `input.render !== false`, skip missing timing samples and keep the default theme. Report any feature that needs a player upgrade before relying on it.
 - For an authorized Studio connection, use the session's `NINEBIX_TOKEN` from the environment. If missing, direct the owner to the agent's secure environment settings once. Never ask for a token in chat, print it or use a dummy token. Setup or advice alone must not create a project.
-## One request, one private Studio project
 
-When the creator asks you to make a Jatpop game, use the game description already given in this conversation. Do not send the user back to Studio to enter it again, create a task, approve each stage or prompt you to continue. Work through the following steps in the same turn unless the user requested a checkpoint, cancelled, or an actual dependency blocks progress.
+### One request, one private Studio project
+
+When the creator asks you to continue a connected Jatpop project, use the description already given in this conversation. Do not send the user back to Studio to enter it again, create a task, approve each stage or prompt you to continue. Work through the following steps in the same turn unless the user requested a checkpoint, cancelled, or an actual dependency blocks progress.
 
 1. Run `node scripts/bridge.mjs standard`. Infer the language, mode and controls. Use the creator's game title when provided. Keep a working title editable when none was specified. In a private local file named `run.json`, write only metadata, for example `{"title":"River Garden","lang":"en","mode":"2d","actionHud":false}`. Supported languages are ko, en, ja, zh, es and ru. Use the supported mode that fits the game. A 2.5D camera over geometry uses 3d. Default `actionHud` to false. Set it true only for continuous player-controlled movement with attacks and skills. Describe that control explicitly in `mechanics`. Keep it false for rolling dice, selecting cards or board moves, turn-based choices, automatic movement, stationary attacks and menu shortcuts. Decide from the action, even if the playable hero is a die. A combat theme alone does not require a joystick. Keep the original request, transcript and private notes on the agent side.
 2. Run `node scripts/bridge.mjs start run.json` once. Save the returned project, id and stage privately. Give the owner the link `https://game.9bix.com/studio/#project/PROJECT_ID` with the returned project ID. Continue immediately with the returned job. Studio may be closed. Never wait for a browser assignment.
@@ -155,7 +167,7 @@ When the creator asks you to make a Jatpop game, use the game description alread
 4. For a requested revision, include `"project":"PROJECT_ID"` in run.json. You may include `"stage":"assets"` or the earliest affected stage. Preserve the existing work and regenerate dependent stages. On an uncertain response, inspect `node scripts/bridge.mjs jobs PROJECT_ID` and the Studio project before resending. To resume an interrupted project use start with that same project. A completed game needs no further start unless a revision was requested. Avoid polling or creating duplicates.
 5. For a pre-existing single-stage assignment only, use `node scripts/bridge.mjs jobs` and select just the requested job. A legacy acknowledgement with no next field ends that assignment. Keep other projects private.
 
-### Stage files
+#### Stage files
 
 Each artifact is a single JSON object. Include exactly the stage, a short user-facing reply and the following fields. The combined artifact JSON, including code and asset metadata, has a 4 MiB transport budget. Measure UTF-8 bytes, preserve the intended game and flag transport problems before editing scope. Keep the game title within 80 characters, reply within 2,000, and description within 500. Write design sections to the depth the game needs. `node scripts/bridge.mjs check artifact.json` sends that stage to the account API. Only use it for authorized work after local verification.
 
@@ -164,7 +176,7 @@ Each artifact is a single JSON object. Include exactly the stage, a short user-f
 - assets — `visuals` lists the finished runtime references the game needs. Use the same IDs in the game and any scene snapshots. There is no asset-count quota. Use `visuals:[]` when everything is generated at runtime. Never add filler or discard content to fit an example.
 - game — title, description and code. Send only the executable Studio function body in `code`. There is no separate code character quota. The worker supplies the canvas, rendering context, dimensions, assets, sound and finish callback.
 
-## Private Studio preview for connected jobs
+### Private Studio preview for connected jobs
 
 The assigned external agent creates the game. Use only the Jatpop API for delivery. Check your reviewed local build offline first. Only the owner's signed-in Jatpop Studio workspace may receive the connected preview and final build. Do not start a preview server, publish a temporary page, share a file or tunnel URL, or embed a remote frame. A public release requires a separate review.
 
@@ -174,7 +186,7 @@ The assigned external agent creates the game. Use only the Jatpop API for delive
 4. For localConcept jobs, prepare the playable code and runtime files on the creator's device before completing assets. Check the asset list, IDs, pivots, both layouts and any PNG dimensions and atlas cells locally. Complete the local verification below before sending any runtime file. Keep game source and working files local. A helpful assets snapshot has a nonblank `fields.reply` reporting the checks, empty visuals and zero codeChars. Submit only final runtime resources once on assets completion, including PNGs and their animation metadata if used. Send the game body only on game completion. Play privately in Studio after completion.
 5. When resuming a legacy project that actually assigns a concept stage, supply the requested concept and assets progress images for that workflow only. If a legacy host returns 422 progress_required, correct the assigned snapshot and retry with the same ID. Stop sending to that ID after completion. Respect cancellation, expiry and the limit of 30 snapshots per job per minute.
 
-### Refine according to the game
+#### Refine according to the game
 
 Iterate until real inspection supports the quality claimed. Choose the order, methods and number of passes to address observed issues. A visual polish pass and a motion pass are useful examples. Preserve the requested look, including voxel or pixel art. Keep working drafts and evidence local. Do not request paid services or publish.
 
@@ -194,13 +206,13 @@ Iterate until real inspection supports the quality claimed. Choose the order, me
 
 For those legacy reports use 1–500 characters per distinct reply. Resume the assigned stage and check `jobs PROJECT_ID` on `422 refinement_required`. Never send `done` as a report.
 
-### Local verification before upload
+#### Local verification before upload
 
 1. Read the current assignment with `node scripts/bridge.mjs jobs PROJECT_ID` after plan completion or resume. Its `mode` and `actionHud` reflect the saved plan. Match the local metadata to the assignment. Run `node scripts/bridge.mjs preflight game.js run.json` offline to check syntax, rendering and input declarations against that metadata. For a standalone file without run metadata, use `node scripts/bridge.mjs preflight game.js`. Neither command executes the game, uploads files or proves gameplay.
-2. Review the code as text and inspect the final resources. Never auto-run untrusted, downloaded or submitted code. Never run the Studio game body in Node, a shell, an external preview or a layout check. Inspect measured layout bounds in an isolated offline workspace. A mockup is optional. Exclude credentials, account sessions, private files, external scripts and network access.
+2. Review the code as text and inspect the final resources. Never auto-run untrusted, downloaded or submitted code. Run the Studio game body only in the verified isolated player, never in Node, a shell or an external preview. Inspect measured layout bounds in an isolated offline workspace. A mockup is optional. Exclude credentials, account sessions, private files, external scripts and network access.
 3. Inspect desktop keyboard and mouse layouts, then mobile touch layouts, each at both 1920×1080 (16:9) and 1080×1920 (9:16). Trace entry, the first action, pause, resume, rotation, results and retry. Check visible controls and their hit rectangles. Keep the title, menus, popups and results clear of the joystick, key prompts and invisible control zones. Check the playfield after the hint fades and after rotation. For dice games check the roll, hold and score buttons in both orientations.
 4. Fix failures and repeat the affected checks before uploading runtime assets or game code. Keep evidence local and distinguish layout checks from gameplay. Report any gaps and keep runtime files local if a required preflight or layout check is blocked. Share only authorized progress text and layout metadata during work.
 
-### Private playtest after delivery
+#### Private playtest after delivery
 
 Actual gameplay requires a deliberate Play action in the owner's private Studio. Never start the game automatically. Check mobile and desktop in both orientations, using real inputs to roll, hold and score in a dice game or to move and attack during active combat. Verify pause, fullscreen, mid-round rotation, result and retry. Check that opening a menu immediately releases the controls. Report untested steps and distinguish simulations from real device tests.

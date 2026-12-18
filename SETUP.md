@@ -8,7 +8,7 @@ Use the 40 lowercase hexadecimal characters after the @ in the supplied CDN link
 
 Verify the SHA-256 of jatpop.mjs before running it. Stop on a mismatch.
 
-`f0aa77ea5e914312bd4b52416b7bc1502da9f12d072fe7d9c50bc61e9f566181`
+`703f7f489cc8ba1b5f4ef7c5c45765c81e6a098a1bcf782189c79f24771c10f8`
 
 Review the file and run `node jatpop.mjs fetch COMMIT`, replacing COMMIT with that exact value. This verifies all file hashes before writing them into a new directory. It does not install a skill or run downloaded code. If a matching Git checkout or local npm package is already available, use its root instead.
 
@@ -26,6 +26,6 @@ Run `node bridge.mjs blender` from the verified kit or `node scripts/bridge.mjs 
 
 Use [the skill](./ninebix-flight/SKILL.md) and the creator’s original request. Do not create a connection, request a token or send drafts. Choose topics with `node bridge.mjs guide TOPIC`. Build a representative slice, play it locally and inspect art, choices, player experience and performance. Improve the weakest part, replay the same actions and expand when satisfied.
 
-Automatically integrate the host SDK in the first playable scene. Use the shared player, injected UI, controls, saves and optional store and multiplayer services. The shared player is the only shell: never create an index.html, launcher, second player, loading screen, top bar or system controls, never copy player files and never import code or art from another game. Build menus, tabs, panels, HUD and help with `input.ui` and draw only the world on the canvas. Verify the finished game locally with `node playtest.mjs --play project.json --actions steps.json`. See [the local workflow](./README.md). Keep evidence on this device.
+Automatically integrate the host SDK in the first playable scene. Use the shared player, injected UI, controls, saves and optional store and multiplayer services. The skill’s platform rails are the only hard rules: the shared player is the only shell, screens use `input.ui` components, game code stays sandboxed, commerce and online features go through the host on request, the owner controls release, evidence is real and pixel or voxel looks need the creator’s request. Everything else is guidance to adapt. Verify the finished game locally with `node playtest.mjs --play project.json --actions steps.json`. See [the local workflow](./README.md). Keep evidence on this device.
 
 Only the creator’s explicit review request starts the final browser handoff. Package the finished runtime with `node bridge.mjs finish project.json game.jatpop` and prepare the Studio review URL with `node bridge.mjs handoff game.jatpop`. Append the approved title ID when updating an existing game. Leave rights and advertising consent to the creator. An unapproved game remains private.

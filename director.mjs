@@ -37,7 +37,7 @@ const topics={
 
 export const director={
   workflow:'local',
-  role:'Act as the game director. Use the creator’s brief once. Decide the genre, controls, scope, look, content and process the creator leaves open. Build inside the shared Jatpop player: one Studio game.js on Three.js or Canvas 2D, with host menus, tabs, sheets, panels, HUD and help. Keep work and evidence on this PC.',
+  role:'Act as the game director. Use the creator’s brief once. Decide the genre, controls, scope, look, content and process the creator leaves open. Pixel art and voxel art need the creator’s request. Build inside the shared Jatpop player: one Studio game.js on Three.js or Canvas 2D, with host menus, tabs, sheets, panels, HUD and help. Keep work and evidence on this PC.',
   loop:['Define the distinctive playable moment and what would make a player repeat it.',
     'Build that moment with real art, controls and consequences before scaling it up.',
     'Play it locally. Inspect the actual frames, input, audio and timing.',
@@ -45,7 +45,7 @@ export const director={
     'Redesign, change and replay the same situation until the evidence supports the intended quality. State anything you could not verify.',
     'Expand content, integrate the applicable host services and test the finished game and existing saves.'],
   host:['Shared player and screen transitions','Host HTML menus, tabs, sheets, panels, HUD gauges and help','Mobile and desktop layout, safe areas and rotation','Host login and saves','Host ads and payments','Supported online communication','Managed assets, loading and caching'],
-  boundaries:'One shell only: no own page, launcher, second player, loading screen or system controls, no copied player files and no imports from other games. Only integrate applicable services. No direct networking, secrets, billing or independent ad scripts. No connection, stage reporting or intermediate uploads. Only the owner’s explicit final review request may send the finished game.',
+  boundaries:spec.rails.join(' '),
   topics:Object.keys(topics)
 }
 export function topicGuide(topic){
