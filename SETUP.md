@@ -8,7 +8,7 @@ Use the 40 lowercase hexadecimal characters after the @ in the supplied CDN link
 
 Verify the SHA-256 of jatpop.mjs before running it. Stop on a mismatch.
 
-`79defed3e92bb409f684697563fd68de5ca4050ca4ef0004f5de4bf823c9af5e`
+`9ce3302ffa4d293803d969b7a7f2cad5d2e363df9e86308964c66860ce7d1593`
 
 Review the file and run `node jatpop.mjs fetch COMMIT`, replacing COMMIT with that exact value. This verifies all file hashes before writing them into a new directory. It does not install a skill or run downloaded code. If a matching Git checkout or local npm package is already available, use its root instead.
 
