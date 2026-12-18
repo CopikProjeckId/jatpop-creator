@@ -294,7 +294,7 @@ const gameHints={
   render_mode:'Match the assigned mode on line 2 with // @three or explicit // @2d.',
   frame:'Return a (dt,input) frame function.',
   viewport:'Use W and H to lay out both orientations and reflow hit areas on resize.',
-  renderer:'Draw via ctx or drawSprite for 2D. Render a Three.js scene and camera or use terrain for 3D.',
+  renderer:'Draw via ctx or drawSprite for 2D. For 3D render a Three.js scene from a WebGLRenderer on its own OffscreenCanvas and draw renderer.domElement into ctx, or use terrain.',
   controls:'Handle a choice from input.ui.menu or read pointer, keyboard or host controls in the frame function. input.ui.hud is display only.',
   driving_inputs:'For the racing HUD put // JATPOP driving in the first six lines. Read input.steer and input.keys, return driveHud during the race and omit combat controls.',
   action_inputs:'Only direct movement with combat uses // @controls action on line 3. Read input.stick axes, attack and skill. Remove it for turn or pointer games.',

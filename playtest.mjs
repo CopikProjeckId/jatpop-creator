@@ -166,7 +166,7 @@ async function rehearsal(context,game,steps,device,out,report,lang){
   await page.waitForFunction(()=>document.body.dataset.error||document.querySelector('iframe')?.dataset.gamePhase==='ready',null,{timeout:35000})
   const failed=()=>page.evaluate(()=>document.body.dataset.error)
   const reason=await failed()
-  check(!reason,'Studio sandbox failed during '+reason)
+  check(!reason,startFailure(reason))
   const frame=page.frames().find(f=>f.url().startsWith(origin+'/studio/original/index.html'))
   await frame.locator('#gameOpening').waitFor({state:'detached'})
   const capture=async (label,measured=false)=>{
@@ -184,7 +184,7 @@ async function rehearsal(context,game,steps,device,out,report,lang){
     report.views.push(view)
     check(status.device===device,'Unexpected device detection')
     const reason=await failed()
-    check(mode!=='error'&&!reason,'Studio sandbox failed during '+reason)
+    check(mode!=='error'&&!reason,startFailure(reason||'play'))
     const portrait=page.viewportSize().height>page.viewportSize().width
     check(width===(portrait?1080:1920)&&height===(portrait?1920:1080),'Expected adaptive HD layout')
   }
@@ -284,6 +284,7 @@ export async function playtest(args){
   return {file,report}
 }
 
+const startFailure=reason=>'Studio sandbox failed during '+reason+'. The game threw before or while starting: run preflight, check the setup code and, for // @three, create the WebGLRenderer on its own OffscreenCanvas and draw it into ctx.'
 async function runPlayer(root,game,files,steps,out,lang,{chromium,devices}){
   const report={codeHash:sha(game.code),lang,views:[],errors:[],scope:'Local Chromium only. Inspect captures and gameplay independently.'}
   const browser=await chromium.launch({chromiumSandbox:true,args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND']})
@@ -304,9 +305,12 @@ async function runPlayer(root,game,files,steps,out,lang,{chromium,devices}){
 // This built-in probe runs before a brief exists. No creator files, project
 // scripts, account requests, rewards, purchases or persistent QA artifacts.
 const questions={
-  ko:'어떤 게임을 만들까요?',en:'What game would you like to make?',
-  ja:'どんなゲームを作りましょうか？',zh:'你想制作什么游戏？',
-  es:'¿Qué juego quieres crear?',ru:'Какую игру хотите создать?'
+  ko:'어떤 게임을 만들까요? 아래 다섯 가지를 알려 주세요. 모르거나 비워 둔 항목은 제가 정합니다.\n1. 장르: RPG, TCG, AOS, 퍼즐, 레이싱 등 (섞어도 됩니다)\n2. 그래픽: 2D(픽셀), 2D(일러스트), 2.5D, 3D\n3. 시점: 와이드뷰 고정, 드론샷처럼 플레이어가 조절, 쿼터뷰, 1인칭 등\n4. 스토리: 어떤 세계에서 누가 무엇을 하는 이야기인지\n5. 게임 방식: 한 판이 어떻게 진행되고 무엇을 모으고 키우는지',
+  en:'What game would you like to make? Tell me these five things. I will decide anything you leave blank.\n1. Genre: RPG, TCG, MOBA, puzzle, racing and so on (mixing is fine)\n2. Graphics: 2D (pixel), 2D (illustrated), 2.5D or 3D\n3. View: fixed wide view, player-controlled drone camera, isometric, first person and so on\n4. Story: who does what, in what world\n5. How it plays: how a session runs and what the player collects or grows',
+  ja:'どんなゲームを作りましょうか？次の5つを教えてください。空欄の項目はこちらで決めます。\n1. ジャンル：RPG、TCG、MOBA、パズル、レースなど（組み合わせも可）\n2. グラフィック：2D（ドット絵）、2D（イラスト）、2.5D、3D\n3. 視点：固定のワイドビュー、ドローンのようにプレイヤーが操作、クォータービュー、一人称など\n4. ストーリー：どんな世界で誰が何をする物語か\n5. 遊び方：1回のプレイの流れと、集めたり育てたりするもの',
+  zh:'你想制作什么游戏？请告诉我以下五点，留空的项目由我决定。\n1. 类型：RPG、TCG、MOBA、益智、竞速等（可以混合）\n2. 画面：2D（像素）、2D（插画）、2.5D、3D\n3. 视角：固定广角、像无人机一样由玩家调整、斜45度视角、第一人称等\n4. 故事：在什么世界里，谁做什么\n5. 玩法：一局如何进行，玩家收集或培养什么',
+  es:'¿Qué juego quieres crear? Cuéntame estas cinco cosas; yo decidiré lo que dejes en blanco.\n1. Género: RPG, TCG, MOBA, puzle, carreras, etc. (se pueden mezclar)\n2. Gráficos: 2D (píxel), 2D (ilustrado), 2.5D o 3D\n3. Vista: vista amplia fija, cámara tipo dron controlada por el jugador, isométrica, primera persona, etc.\n4. Historia: quién hace qué y en qué mundo\n5. Forma de juego: cómo transcurre una partida y qué se recoge o mejora',
+  ru:'Какую игру хотите создать? Расскажите о пяти вещах, остальное я решу сам.\n1. Жанр: RPG, TCG, MOBA, головоломка, гонки и т. д. (можно смешивать)\n2. Графика: 2D (пиксельная), 2D (рисованная), 2.5D или 3D\n3. Камера: фиксированный общий план, камера-дрон под управлением игрока, изометрия, вид от первого лица и т. д.\n4. Сюжет: кто, что и в каком мире делает\n5. Игровой процесс: как идёт одна партия и что игрок собирает или развивает'
 }
 export async function ready(lang='en',player){
   check(Object.hasOwn(questions,lang),'Unsupported language')

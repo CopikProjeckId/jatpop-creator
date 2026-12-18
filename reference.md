@@ -137,6 +137,19 @@ const hero = voxelRig({size: [24, 32, 16], unit: 0.1, parts: ['body', 'head', 'a
 - Build each design once during setup and `clone()` repeats. Clones share geometry and own their bones. Split large worlds into chunk rigs. Rebuild only an edited chunk, never every frame, and dispose the replaced geometry and material.
 - Light the matte vertex colors with real lights. Check silhouettes, planted feet and closed joints through the whole motion, and the busiest scene from the playing camera in both layouts.
 
+## Rendering in the shared player
+
+Every game draws into the player canvas through `ctx`. 2D games draw there directly or with `drawSprite`. A `// @three` game creates its renderer once on its own canvas and copies each finished frame into `ctx`:
+
+```js
+const renderer = new THREE.WebGLRenderer({canvas: new OffscreenCanvas(W, H), antialias: true})
+// on each render tick
+renderer.render(scene, camera)
+ctx.drawImage(renderer.domElement, 0, 0, W, H)
+```
+
+The player canvas already holds the 2D context it presents, so `new THREE.WebGLRenderer({canvas})` fails during boot. On `input.resized` call `renderer.setSize(W, H, false)` and update the camera aspect. Draw when `input.render !== false` and keep simulation, input and host UI on every tick. `terrain` supplies its own renderer.
+
 ## Header lines
 
 `game.js` starts with its header lines in this order. The host and the checks read them only in these positions.
@@ -145,7 +158,7 @@ const hero = voxelRig({size: [24, 32, 16], unit: 0.1, parts: ['body', 'head', 'a
 2. `// @three` or `// @2d`
 3. `// @controls action`, only for direct movement with combat
 
-Optional lines follow in this order: `// @models` for supplied GLB models within the first four lines, `// @channel small` for requested live shared movement within the first five, `// JATPOP landscape`, `// JATPOP theme #RRGGBB` and `// JATPOP driving` within the first six, and `// JATPOP pixel` or `// JATPOP voxel` for a requested look within the first eight.
+Optional lines follow in this order: `// @models` for supplied GLB models within the first four lines, `// @channel small` for requested live shared movement within the first five, `// JATPOP landscape`, `// JATPOP theme #RRGGBB`, `// JATPOP driving` and, for a fully redrawn single-pass Three scene, `// JATPOP single-pass` within the first six, and `// JATPOP pixel` or `// JATPOP voxel` for a requested look within the first eight.
 
 ## Legacy connected projects only
 
