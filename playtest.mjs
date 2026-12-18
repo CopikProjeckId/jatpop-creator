@@ -171,13 +171,14 @@ async function rehearsal(context,game,steps,device,out,report,lang){
   await frame.locator('#gameOpening').waitFor({state:'detached'})
   const capture=async (label,measured=false)=>{
     const status=await frame.evaluate(()=>JSON.parse(window.render_game_to_text()))
-    const {mode,state,width,height,performance,controlMode,score,won}=status
+    const {mode,state,width,height,performance,controlMode,score,won,storeIgnored}=status
     const screenshot=out&&String(report.views.length+1).padStart(3,'0')+'-'+device+'.png'
     if(out)await page.screenshot({path:join(out,screenshot)})
     // The shared player keeps the playfield in place while menus, tabs, HUD and
     // panels change. A box that moves without a screen change is a layout shift.
     const stage=await frame.evaluate(()=>{const r=document.getElementById('game')?.getBoundingClientRect();return r?[r.left,r.top,r.width,r.height,innerWidth,innerHeight].map(v=>Math.round(v*2)/2):null})
-    const view={scene:label||state?.phase||mode,measured,device,controlMode,width,height,mode,state,score,won,performance,screenshot,stage}
+    const view={scene:label||state?.phase||mode,measured,device,controlMode,width,height,mode,state,score,won,performance,screenshot,stage,
+      ...(storeIgnored?{storeIgnored}:{})}
     const before=report.views.findLast(v=>v.device===device&&v.stage&&stage&&v.stage[4]===stage[4]&&v.stage[5]===stage[5])
     if(before&&before.stage.slice(0,4).some((v,i)=>Math.abs(v-stage[i])>.5))
       report.errors.push(device+' layout shift: the playfield moved between "'+before.scene+'" and "'+view.scene+'"')
@@ -278,10 +279,31 @@ export async function playtest(args){
     await mkdir(out,{mode:0o700})
   }
   const report=await runPlayer(root,game,files,steps,out,lang,{chromium,devices})
+  const warnings=storeWarnings(report.views)
+  if(warnings.length)report.warnings=warnings
   report.observations=report.views.reduce((best,v)=>(best?.performance?.durationMs??-1)>=(v.performance?.durationMs??0)?best:v,null)
   const file=join(out,'report.json')
   await writeFile(file,JSON.stringify(report,null,2)+'\n',{flag:'wx',mode:0o600})
   return {file,report}
+}
+
+// The player counts store requests it refused before they reached the host.
+// A refused bonus button is a silent dead end for players, so say so plainly.
+const ignoredWhy={
+  tap:'call it in the tick of a deliberate tap on the canvas (input.pressed or input.released). Host buttons, keys and taps while a menu, sheet or panel is open never count, so make the bonus a tappable piece of the scene',
+  busy:'the tap was older than 0.75 s, already used or another request was still open',
+  repeat:'only one store request is taken per tap',
+  id:'use an id of 1 to 64 letters, digits, - or _'
+}
+export function storeWarnings(views){
+  const warnings=[]
+  for(const device of ['desktop','mobile']){
+    const last=views.findLast(v=>v.device===device&&v.storeIgnored)?.storeIgnored
+    if(!last||!Number.isSafeInteger(last.count)||last.count<1||!Object.hasOwn(ignoredWhy,last.reason))continue
+    warnings.push(device+': input.store.'+last.action+'() was ignored '+last.count+(last.count===1?' time':' times')+
+      ' and never reached the host. To make it work, '+ignoredWhy[last.reason]+'.')
+  }
+  return warnings
 }
 
 const startFailure=reason=>'Studio sandbox failed during '+reason+'. The game threw before or while starting: run preflight, check the setup code and, for // @three, create the WebGLRenderer on its own OffscreenCanvas and draw it into ctx.'
@@ -345,7 +367,7 @@ if(import.meta.main){
   try{
     if(process.argv.includes('--help')){console.log(help);process.exit(0)}
     const {file,report}=await playtest(process.argv.slice(2))
-    console.log(JSON.stringify({file,captures:report.views.length,errors:report.errors}))
+    console.log(JSON.stringify({file,captures:report.views.length,errors:report.errors,...(report.warnings?{warnings:report.warnings}:{})}))
     if(report.errors.length)process.exitCode=1
   }catch(error){
     console.error(error.message)
